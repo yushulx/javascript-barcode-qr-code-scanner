@@ -1,184 +1,260 @@
 <!DOCTYPE html>
+<html lang="en">
+
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>vCard Scanner</title>
-  <script src="https://cdn.jsdelivr.net/npm/dynamsoft-barcode-reader-bundle@11.6.6000/dist/dbr.bundle.js"></script>
-  <script type="text/javascript" src="vcf.js"></script>
-  <style>
-  h2 {
-    text-align: center;
-  }
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>vCard QR Code Generator &amp; Scanner</title>
+  <meta name="description"
+    content="Generate a vCard QR code from a contact form and scan it back with the camera or a bundled sample image. Runs entirely in the browser with Dynamsoft Barcode Reader.">
+  <link rel="canonical" href="https://www.dynamsoft.com/codepool/demos/vcard-qr-code/">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="vCard QR Code Generator &amp; Scanner">
+  <meta property="og:description"
+    content="Generate a vCard QR code from a contact form and scan it back with the camera or a bundled sample image. Runs entirely in the browser with Dynamsoft Barcode Reader.">
+  <meta property="og:url" content="https://www.dynamsoft.com/codepool/demos/vcard-qr-code/">
+  <meta property="og:image" content="https://www.dynamsoft.com/codepool/demos/vcard-qr-code/thumbnail.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
-  #app {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
 
-  #cameraView {
-    width: 100%;
-    height: 60vh;
-  }
-  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Oswald:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <!-- vCard parser (Heymdall/vcard) — global `parse()`. -->
+  <script src="vcf.js"></script>
+  <!-- QR renderer: qrcode-generator (global `qrcode`). -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <!-- Dynamsoft Barcode Reader bundle: DBR (decoding) + DCE (camera) + CVR. -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/dynamsoft-barcode-reader-bundle@11.6.6000/dist/dbr.bundle.js"></script>
+  <script type="module" src="app.js"></script>
+
 </head>
-<html>
+
 <body>
-  <div id="app">
-    <h2>vCard Scanner</h2>
-    <button id="startScanBtn">Start Scanning</button>
-    <button id="readFromImageBtn">Read from an Image</button>
-    <input id="fileInput" type="file" style="display:none;"/>
-    <div id="status">Loading...</div>
-    <div id="cameraView"></div>
-    <div id="result"></div>
-    <div class="buttons" hidden>
-      <button id="downloadBtn">Download</button>
-      <button id="shareBtn">Share</button>
-    </div>
+
+
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">vCard</span>
+        <div class="brand-text">
+          <h1>vCard QR code generator &amp; scanner</h1>
+          <p>Write a contact card, encode it as a QR code, then read it back from a camera or an image.</p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Mode">
+        <button type="button" class="tab is-active" id="tab-generate" role="tab" aria-selected="true"
+          aria-controls="panel-generate" data-panel="generate">Generate</button>
+        <button type="button" class="tab" id="tab-scan" role="tab" aria-selected="false" aria-controls="panel-scan"
+          data-panel="scan">Scan</button>
+      </nav>
+    </header>
+
+    <!-- ─────────────────────────── Generate ─────────────────────────── -->
+    <section class="panel" id="panel-generate" role="tabpanel" aria-labelledby="tab-generate">
+      <div class="layout">
+
+        <form class="card form-card" id="vcardForm" novalidate>
+          <div class="card-head">
+            <h2>Contact details</h2>
+            <p>The QR code updates as you type.</p>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>First name</span>
+              <input type="text" id="firstName" name="firstName" autocomplete="given-name" placeholder="Alex">
+            </label>
+            <label class="field">
+              <span>Last name</span>
+              <input type="text" id="lastName" name="lastName" autocomplete="family-name" placeholder="Chen">
+            </label>
+            <label class="field">
+              <span>Phone</span>
+              <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+1 604 555 0142">
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input type="email" id="email" name="email" autocomplete="email" placeholder="alex@example.com">
+            </label>
+            <label class="field">
+              <span>Company</span>
+              <input type="text" id="company" name="company" autocomplete="organization" placeholder="Dynamsoft">
+            </label>
+            <label class="field">
+              <span>Job title</span>
+              <input type="text" id="jobTitle" name="jobTitle" autocomplete="organization-title"
+                placeholder="Product Engineer">
+            </label>
+            <label class="field field-wide">
+              <span>Website</span>
+              <input type="url" id="website" name="website" autocomplete="url" placeholder="https://www.dynamsoft.com">
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-quiet" id="fillSampleBtn">Fill sample contact</button>
+            <button type="button" class="btn btn-quiet" id="loadVcfBtn">Import a .vcf file</button>
+            <input type="file" id="vcfFileInput" accept=".vcf,text/vcard,text/x-vcard" hidden>
+          </div>
+
+          <p class="form-hint" id="formHint" aria-live="polite"></p>
+        </form>
+
+        <div class="card preview-card">
+          <div class="card-head">
+            <h2>QR code</h2>
+            <p class="preview-name" id="previewName">Nothing to encode yet</p>
+          </div>
+
+          <div class="qr-stage" id="qrStage">
+            <div class="qr-holder" id="qrHolder">
+              <div class="qr-empty" id="qrEmpty">
+                <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+                  <path fill="currentColor"
+                    d="M3 3h7v7H3V3zm2 2v3h3V5H5zm9-2h7v7h-7V3zm2 2v3h3V5h-3zM3 14h7v7H3v-7zm2 2v3h3v-3H5zm9-2h3v3h-3v-3zm5 0h2v2h-2v-2zm-5 5h2v2h-2v-2zm5 2h2v2h-2v-2zm-2-3h2v2h-2v-2z" />
+                </svg>
+                <p>Fill in a name, phone number or email address to see the QR code.</p>
+              </div>
+              <div id="placeHolder"></div>
+            </div>
+          </div>
+
+          <div class="capacity">
+            <div class="capacity-line">
+              <span id="capacityText">0 bytes</span>
+              <span class="capacity-limit" id="capacityLimit"></span>
+            </div>
+            <div class="meter" role="presentation">
+              <div class="meter-fill" id="capacityBar"></div>
+            </div>
+            <p class="capacity-warning" id="capacityWarning" hidden></p>
+          </div>
+
+          <label class="opt-row" for="ecLevel">
+            Error correction
+            <select id="ecLevel">
+              <option value="L">L — 7% (smallest code)</option>
+              <option value="M" selected>M — 15% (recommended)</option>
+              <option value="Q">Q — 25%</option>
+              <option value="H">H — 30% (most robust)</option>
+            </select>
+          </label>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="downloadPngBtn" disabled>Download QR code</button>
+            <button type="button" class="btn" id="downloadVcfBtn" disabled>Download .vcf</button>
+            <button type="button" class="btn" id="copyVcfBtn" disabled>Copy vCard text</button>
+          </div>
+
+          <details class="raw-vcf">
+            <summary>Show the generated vCard</summary>
+            <pre id="rawVcf"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────── Scan ───────────────────────────── -->
+    <section class="panel" id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" hidden>
+      <div class="layout layout-scan">
+
+        <div class="scanner">
+          <div class="viewfinder" id="viewFinder">
+            <div id="cameraView" class="camera-view"></div>
+            <img id="imagePreview" class="image-preview" alt="The image being scanned" hidden>
+            <div class="vf-overlay" id="vfOverlay" hidden>
+              <div class="vf-frame">
+                <i></i><i></i><i></i><i></i>
+              </div>
+              <div class="vf-scanline"></div>
+            </div>
+            <div class="vf-idle" id="vfIdle">
+              <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
+                <path fill="currentColor"
+                  d="M9.4 3.5a1 1 0 0 1 .9-.5h3.4a1 1 0 0 1 .9.5l1 1.5H19a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3h3.4l1-1.5zM19 6.5h-3.4a1 1 0 0 1-.9-.5l-1-1.5h-3.4l-1 1.5a1 1 0 0 1-.9.5H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1zM12 8.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />
+              </svg>
+              <p class="vf-idle-title">Camera is off</p>
+              <p class="vf-idle-text">Start the camera, drop a photo here, or scan the bundled sample card — no test
+                image of your own needed.</p>
+              <div class="vf-idle-actions">
+                <button type="button" class="btn btn-primary" id="idleStartBtn">Start camera</button>
+                <button type="button" class="btn" id="idleSampleBtn">Scan the sample card</button>
+              </div>
+            </div>
+            <div class="vf-status" id="scanStatus" aria-live="polite">
+              <span class="dot"></span><span id="scanStatusText">Initializing the barcode SDK…</span>
+            </div>
+            <div class="drop-hint" id="dropHint">Drop an image to scan</div>
+          </div>
+
+          <div class="scanner-controls is-hidden" id="scannerControls">
+            <button type="button" class="btn btn-primary" id="startScanBtn" disabled>Start camera</button>
+            <button type="button" class="btn" id="readFromImageBtn" disabled>Choose image</button>
+            <button type="button" class="btn" id="trySampleBtn" disabled>Scan sample card</button>
+            <input type="file" id="fileInput" accept="image/*" hidden>
+          </div>
+
+          <p class="scanner-note">
+            Nothing is uploaded. Frames are decoded in your browser by the Dynamsoft Barcode Reader WASM engine,
+            and the parsed contact card stays on this page.
+          </p>
+        </div>
+
+        <aside class="card result-card" id="resultCard" hidden>
+          <div class="contact-head">
+            <div class="avatar" id="resultAvatar">AC</div>
+            <div>
+              <h2 id="resultName">Contact</h2>
+              <p id="resultTitle"></p>
+            </div>
+          </div>
+
+          <ul class="contact-rows" id="resultRows"></ul>
+
+          <p class="result-empty" id="resultEmpty">Scan a vCard QR code to see the contact here.</p>
+          <p class="result-error" id="resultError" hidden></p>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="downloadBtn">Download .vcf</button>
+            <button type="button" class="btn" id="shareBtn">Share</button>
+            <button type="button" class="btn" id="copyRawBtn">Copy vCard text</button>
+            <button type="button" class="btn btn-quiet" id="resetScanBtn">Scan another</button>
+          </div>
+
+          <details class="raw-vcf">
+            <summary>Show the scanned vCard</summary>
+            <pre id="rawScanned"></pre>
+          </details>
+        </aside>
+      </div>
+    </section>
+
   </div>
-  <script>
-    let cvRouter;
-    let cameraEnhancer;
-    let initialized = false;
-    let templateName = "ReadSingleBarcode";
-    let vCardContent = "";
-    
-    document.getElementById("downloadBtn").addEventListener("click",function(){
-      downloadText();
-    });
-    document.getElementById("shareBtn").addEventListener("click",function(){
-      share();
-    });
-    document.getElementById("startScanBtn").addEventListener("click",function(){
-      if (initialized) {
-        toggleScanning();
-      }else{
-        alert("Please wait for the initialization.");
-      }
-    });
-    document.getElementById("readFromImageBtn").addEventListener("click",function(){
-      if (initialized) {
-        document.getElementById("fileInput").click();
-      }else{
-        alert("Please wait for the initialization.");
-      }
-    });
-    document.getElementById("fileInput").addEventListener("change",async function(){
-      let files = document.getElementById("fileInput").files;
-      if (files.length>0) {
-        let file  = files[0];
-        let result = await cvRouter.capture(file,templateName);
-        displayResults(result);
-      }
-    })
-    
-    window.onload = function(){
-      initBarcodeScanner();
-    }
 
-    function downloadText(){
-      let filename = 'scanned.vcf';
-      let link = document.createElement('a');
-      link.style.display = 'none';
-      link.setAttribute('target', '_blank');
-      link.setAttribute('href', 'data:text/vcard;charset=utf-8,' + encodeURIComponent(vCardContent));
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
+  <footer class="demo-footer">
+    <p>
+      Built with <a href="https://www.dynamsoft.com/barcode-reader/overview/"
+        data-demo-cta="barcode-reader">Dynamsoft Barcode Reader</a>, with the payload written by
+      <a href="https://www.npmjs.com/package/vcard-creator" data-demo-cta="vcard-creator">vcard-creator</a> and the
+      symbol drawn by <a href="https://github.com/kazuhikoarase/qrcode-generator"
+        data-demo-cta="qrcode-generator">qrcode-generator</a>. The hosted demo runs on a Codepool license bound to dynamsoft.com; this copy falls back to the SDK's public trial key on any other host, so add your own license for production use.
+      <a class="demo-footer-cta"
+        href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform&amp;utm_source=codepool_demo&amp;utm_medium=demo_footer&amp;utm_campaign=vcard_qr_code"
+        data-demo-cta="trial">Get a 30-day free trial license</a>
+    </p>
+    <p class="demo-footer-note">
+      No QR code handy? The Generate tab builds one in a click — or decode the bundled sample card on the Scan tab.
+    </p>
+  </footer>
 
-    async function initBarcodeScanner(){
-      Dynamsoft.License.LicenseManager.initLicense("DLS2eyJvcmdhbml6YXRpb25JRCI6IjIwMDAwMSJ9");
-      Dynamsoft.Core.CoreModule.loadWasm(["dbr"]);
-      cvRouter = await Dynamsoft.CVR.CaptureVisionRouter.createInstance();
-
-      let cameraView = await Dynamsoft.DCE.CameraView.createInstance();
-      cameraEnhancer = await Dynamsoft.DCE.CameraEnhancer.createInstance(cameraView);
-      document.querySelector("#cameraView").append(cameraView.getUIElement());
-      cvRouter.setInput(cameraEnhancer);
-
-      const resultsContainer = document.querySelector("#results");
-      cvRouter.addResultReceiver({ onDecodedBarcodesReceived: (result) => {
-        console.log(result);
-        displayResults(result);
-      }});
-
-      let filter = new Dynamsoft.Utility.MultiFrameResultCrossFilter();
-      filter.enableResultCrossVerification("barcode", true);
-      filter.enableResultDeduplication("barcode", true);
-      await cvRouter.addResultFilter(filter);
-      document.getElementById("status").remove();
-      initialized = true;
-    }
-
-    function displayResults(result){
-      if (result.barcodeResultItems.length > 0) {
-        let container = document.getElementById("result");
-        let item = result.barcodeResultItems[0];
-        container.innerText = formatedContactInfo(item.text);
-      }
-    }
-
-    function formatedContactInfo(barcodeText) {
-      try {
-        let parsed = parse(barcodeText);
-        let presetKeys = {"fn":"Full name","org":"Orgnization","title":"Job Title","url":"URL","tel":"Tel","email":"Email"};
-        let str = "";
-        for (let index = 0; index < Object.keys(presetKeys).length; index++) {
-          const key = Object.keys(presetKeys)[index];
-          const value = presetKeys[key];
-          if (key in parsed) {
-            let appendedValue = "";
-            let valueArray = parsed[key];
-            valueArray.forEach(valueObject => {
-              appendedValue = appendedValue + valueObject.value + "\n";
-            });
-            str = str + value + ": " +appendedValue.trim() + "\n";
-          }
-        }
-        console.log(parsed);
-        vCardContent = barcodeText;
-        document.getElementsByClassName("buttons")[0].removeAttribute("hidden");
-        return str;
-      } catch (error) {
-        console.log(error);
-        return "Invalid vCard."
-      }
-    }
-
-    function share(){
-      var file = new File([vCardContent], "scanned.vcf", {type: 'text/vcard'});
-      var filesArray = [file];
-      var shareData = { files: filesArray };
-
-      if (navigator.canShare && navigator.canShare(shareData)) {
-        // Adding title afterwards as navigator.canShare just
-        // takes files as input
-        shareData.title = "vcard";
-
-        navigator.share(shareData)
-        .then(() => console.log('Share was successful.'))
-        .catch((error) => alert('Sharing failed: '+error));
-
-      } else {
-        console.log("Your system doesn't support sharing files.");
-      }
-    }
-
-    async function toggleScanning() {
-      let btn = document.getElementById("startScanBtn");
-      if (btn.innerText === "Start Scanning") {
-        await cameraEnhancer.open();
-        await cvRouter.startCapturing(templateName);
-        btn.innerText = "Stop Scanning";
-      }else{
-        await cvRouter.stopCapturing();
-        await cameraEnhancer.close();
-        btn.innerText = "Start Scanning";
-      }
-    }
-  </script>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
+
 </html>
