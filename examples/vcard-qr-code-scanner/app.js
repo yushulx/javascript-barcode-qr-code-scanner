@@ -440,7 +440,24 @@ $('copyVcfBtn').addEventListener('click', () => copyText(state.currentVcf, 'vCar
 
 /* ─────────────────────────── scanner: SDK ─────────────────────────── */
 
-const LICENSE = 'DLS2eyJvcmdhbml6YXRpb25JRCI6IjIwMDAwMSJ9';
+/* The hosted demo runs on the Codepool license, which is bound to dynamsoft.com.
+   Anywhere else — localhost, a fork, a plain file server — that key cannot
+   activate, so fall back to the SDK's public trial key and keep the page usable
+   instead of showing an activation error. */
+const BOUND_HOSTS = ['dynamsoft.com'];
+const CODEPOOL_LICENSE_KEY =
+  'DLS2eyJoYW5kc2hha2VDb2RlIjoiMjAwMDAwLTEwMTY0ODQ5MCIsIm1haW5TZXJ2ZXJVUkwiOiJodHRwczovL21sdHMuZHluYW1zb2Z0LmNvbS8iLCJvcmdhbml6YXRpb25JRCI6IjIwMDAwMCIsInN0YW5kYnlTZXJ2ZXJVUkwiOiJodHRwczovL3NsdHMuZHluYW1zb2Z0LmNvbS8iLCJjaGVja0NvZGUiOjE0MDA4MDY1Mjl9';
+const TRIAL_LICENSE_KEY =
+  'DLS2eyJoYW5kc2hha2VDb2RlIjoiMjAwMDAxLTE2NDk4Mjk3OTI2MzUiLCJvcmdhbml6YXRpb25JRCI6IjIwMDAwMSIsInNlc3Npb25QYXNzd29yZCI6IndTcGR6Vm05WDJrcEQ5YUoifQ==';
+
+function resolveLicenseKey() {
+  const host = window.location.hostname.toLowerCase();
+  const bound = BOUND_HOSTS.some((name) => host === name || host.endsWith(`.${name}`));
+  if (bound) return CODEPOOL_LICENSE_KEY;
+  console.info(`[demo] Codepool license is bound to ${BOUND_HOSTS.join(', ')}; using the SDK trial key on "${host}".`);
+  track('action', 'license_fallback', { host });
+  return TRIAL_LICENSE_KEY;
+}
 
 function setStatus(text, kind = 'idle') {
   $('scanStatusText').textContent = text;
@@ -454,7 +471,7 @@ async function initScanner() {
   setStatus('Initializing the barcode SDK…');
   const startedAt = performance.now();
   try {
-    Dynamsoft.License.LicenseManager.initLicense(LICENSE);
+    await Dynamsoft.License.LicenseManager.initLicense(resolveLicenseKey(), true);
     Dynamsoft.Core.CoreModule.loadWasm(['dbr']);
 
     state.cvRouter = await Dynamsoft.CVR.CaptureVisionRouter.createInstance();
