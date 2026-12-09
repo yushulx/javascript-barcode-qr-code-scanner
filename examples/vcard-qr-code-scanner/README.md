@@ -30,12 +30,12 @@ The page needs a real origin — `fetch('samples/sample-card.png')` and the came
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000/` (standalone copy) or `http://localhost:8000/demos/vcard-qr-code/` (Codepool copy, which also loads `../shared/analytics.js`).
+Then open `http://localhost:8000/` (standalone copy) or `http://localhost:8000/demos/vcard-qr-code/`.
 
 ## License key
 
 `app.js` initialises Dynamsoft Barcode Reader with a public trial key, and the Codepool page relies on a domain-bound license for dynamsoft.com. On any other host the bundle falls back to a 24-hour trial; replace the key in `initLicense()` with your own from the [customer portal](https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&package=cross-platform) for production.
 
-## Tutorial
+## Blog
 
 <https://www.dynamsoft.com/codepool/vcard-qrcode-generation-and-scanning-javascript.html>
