@@ -227,6 +227,11 @@ body {
     z-index: 20;
 }
 
+/* Sits left of the settings gear (40px wide + 8px gap). */
+.top-right.camera-switch {
+    right: 60px;
+}
+
 .auto-indicator {
     position: absolute;
     top: 14px;

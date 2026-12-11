@@ -70,6 +70,7 @@ const overlayCanvas = document.getElementById("camera-overlay");
 const overlayCtx = overlayCanvas.getContext("2d");
 
 const settingsBtn = document.getElementById("settings-btn");
+const switchCameraBtn = document.getElementById("switch-camera-btn");
 const settingsOverlay = document.getElementById("settings-overlay");
 const closeSettingsBtn = document.getElementById("close-settings-btn");
 const saveSettingsBtn = document.getElementById("save-settings-btn");
@@ -129,6 +130,12 @@ const editApplyBtn = document.getElementById("edit-apply-btn");
 
 let cvr = null;
 let mediaStream = null;
+let videoInputs = [];
+let currentCameraIndex = 0;
+let currentDeviceId = null;
+let currentFacingMode = "environment";
+let switchingCamera = false;
+let overlayResizeBound = false;
 let isScanning = false;
 let isCaptureInProgress = false;
 let scanLoopId = null;
@@ -1101,28 +1108,120 @@ function toggleSaveMenu() {
     saveMenu.style.top = `${rect.bottom + 6}px`;
 }
 
-async function initCamera() {
-    const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-            facingMode: { ideal: "environment" },
-        },
-        audio: false,
-    });
+async function refreshCameraList() {
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoInputs = devices.filter((device) => device.kind === "videoinput");
+        const track = mediaStream && mediaStream.getVideoTracks()[0];
+        const settings = track ? track.getSettings() : {};
+        if (settings.deviceId) currentDeviceId = settings.deviceId;
+        const index = videoInputs.findIndex((device) => device.deviceId === currentDeviceId);
+        if (index >= 0) currentCameraIndex = index;
+        switchCameraBtn.classList.toggle("hidden", videoInputs.length < 2);
+    } catch (error) {
+        console.warn("[demo] could not enumerate cameras:", error);
+        switchCameraBtn.classList.add("hidden");
+    }
+}
 
+function resetActivePerf() {
+    const perf = perfByEngine[detectionEngine];
+    if (perf) {
+        perf.detectMs = 0;
+        perf.intervalMs = 0;
+        perf.confidence = NaN;
+        perf.lastDoneTs = 0;
+        perf.source = null;
+    }
+    renderPerfHud();
+}
+
+async function initCamera(deviceId = null, facingMode = null) {
+    const video = {
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+    };
+    if (deviceId) {
+        video.deviceId = { exact: deviceId };
+    } else {
+        video.facingMode = { ideal: facingMode || currentFacingMode };
+    }
+
+    if (mediaStream) {
+        for (const track of mediaStream.getTracks()) track.stop();
+        mediaStream = null;
+    }
+
+    const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     mediaStream = stream;
     videoElement.srcObject = stream;
 
-    await new Promise((resolve) => {
-        videoElement.onloadedmetadata = () => {
-            videoElement.play();
-            resolve();
+    await new Promise((resolve, reject) => {
+        const onMetadata = () => {
+            videoElement.removeEventListener("loadedmetadata", onMetadata);
+            videoElement.play().then(resolve).catch(reject);
         };
+        videoElement.addEventListener("loadedmetadata", onMetadata, { once: true });
+        // A stream that is already decoded does not fire loadedmetadata again.
+        if (videoElement.readyState >= 1) onMetadata();
     });
 
+    if (!overlayResizeBound) {
+        window.addEventListener("resize", resizeOverlay);
+        overlayResizeBound = true;
+    }
     resizeOverlay();
-    window.addEventListener("resize", resizeOverlay);
+    clearOverlay();
+    resetStabilizer();
+    if (docScanner) docScanner.reset();
+    resetActivePerf();
+    await refreshCameraList();
+}
+
+async function switchCamera() {
+    if (switchingCamera || videoInputs.length < 2) return;
+    switchingCamera = true;
+    switchCameraBtn.disabled = true;
+    const previousDeviceId = currentDeviceId;
+    const previousFacing = currentFacingMode;
+    try {
+        const nextIndex = (currentCameraIndex + 1) % videoInputs.length;
+        const next = videoInputs[nextIndex];
+        currentCameraIndex = nextIndex;
+        currentDeviceId = next.deviceId || null;
+        try {
+            await initCamera(currentDeviceId, null);
+        } catch (error) {
+            // Some mobile browsers reject an exact device switch even after
+            // permission; toggling the facing mode is the fallback that works.
+            console.warn("[demo] deviceId switch failed; trying facingMode:", error);
+            currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+            await initCamera(null, currentFacingMode);
+        }
+        const label = (next.label || "").toLowerCase();
+        if (label.includes("front") || label.includes("user") || label.includes("face")) {
+            currentFacingMode = "user";
+        } else if (label.includes("back") || label.includes("rear") || label.includes("environment")) {
+            currentFacingMode = "environment";
+        }
+        showToast(`Camera: ${next.label || `Camera ${nextIndex + 1}`}`);
+    } catch (error) {
+        console.warn("[demo] camera switch failed:", error);
+        // Restore the previous camera so the preview does not go dark.
+        try {
+            if (previousDeviceId) {
+                await initCamera(previousDeviceId, null);
+            } else {
+                await initCamera(null, previousFacing);
+            }
+        } catch (_) {
+            /* nothing left to try */
+        }
+        showToast("Could not switch camera.");
+    } finally {
+        switchingCamera = false;
+        switchCameraBtn.disabled = false;
+    }
 }
 
 async function initDynamsoft(licenseKey) {
@@ -2190,6 +2289,11 @@ function wireEvents() {
     pointerTap(settingsBtn, openSettings);
     pointerTap(closeSettingsBtn, closeSettings);
     pointerTap(saveSettingsBtn, closeSettings);
+
+    pointerTap(switchCameraBtn, switchCamera);
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener("devicechange", refreshCameraList);
+    }
 
     // Detection engine: the settings control picks directly; the HUD toggles
     // between the two, which is the fast way to A/B the same scene.
