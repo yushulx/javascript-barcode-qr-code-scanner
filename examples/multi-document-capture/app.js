@@ -174,6 +174,12 @@ const ENGINE_STORAGE_KEY = "docMultiCapture.detectionEngine.v2";
 
 let detectionEngine = ENGINES.DOCSCANNER;
 let preferredEngine = ENGINES.DOCSCANNER;
+// Offline demo license for the vendored doc-scanner SDK (7-day evaluation
+// window, issued by tools/license_gen.py in the doc-scanner repo). Expired
+// or invalid => the engine locks and this demo falls back to DDN only.
+const DOCSCANNER_LICENSE =
+    "eyJleHAiOjE3OTc1NzMyNDIsImZlYXR1cmVzIjpbXSwiaWF0IjoxNzk2OTY4NDQyLCJsaWNlbnNlZSI6ImphdmFzY3JpcHQtYmFyY29kZS1xci1jb2RlLXNjYW5uZXIgZGVtbyAoNy1kYXkpIiwidiI6MX0.tQBqzsBPThHBNJ8bb-BaE5yay_6bfQWXFIB8NTYdj1Znik8iNWjd9WteKZrqQgY8k6605uLw4xSGsDKgY50SCA";
+let docScannerLicensed = false;
 let docScannerModule = null;
 let docScanner = null;
 let docScannerReady = false;
@@ -1507,6 +1513,17 @@ async function loadDocScannerEngine() {
         const mod = await import(url);
         await mod.default();
         docScannerModule = mod;
+        // Present the embedded demo license before any scanning. On failure
+        // (expired/tampered) throw into the catch below: DocScanner reports
+        // unavailable and the demo runs on DDN only — by design.
+        docScannerLicensed = mod.setLicense(DOCSCANNER_LICENSE);
+        console.info(
+            `[demo] DocScanner license: ${mod.licenseStatus()} ` +
+            `(accepted=${docScannerLicensed})`
+        );
+        if (!docScannerLicensed) {
+            throw new Error(`DocScanner license ${mod.licenseStatus()} — demo build expired or invalid`);
+        }
         // Geometry scanner: the SDK's own defaults (640 px analysis, 2400 px
         // output cap, 0.30 min confidence). It is the no-ONNX mode used when
         // WebGPU is unavailable.
@@ -1549,7 +1566,7 @@ async function loadOrt() {
 }
 
 async function loadOnnxEngine() {
-    if (!docScannerModule) {
+    if (!docScannerModule || !docScannerLicensed) {
         onnxLoadState = "unavailable";
         return;
     }

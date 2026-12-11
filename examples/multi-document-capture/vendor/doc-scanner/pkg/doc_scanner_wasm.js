@@ -404,6 +404,13 @@ export class WasmScanner {
 if (Symbol.dispose) WasmScanner.prototype[Symbol.dispose] = WasmScanner.prototype.free;
 
 /**
+ * Forget any presented license (back to unset/dev state).
+ */
+export function clearLicense() {
+    wasm.clearLicense();
+}
+
+/**
  * Decode the three head tensors into `[x0, y0, .. x3, y3, confidence]`.
  *
  * The tensors come back from `onnxruntime-web` flattened: `seg` `1x1x96x96`,
@@ -472,6 +479,27 @@ export function engineVersion() {
 }
 
 /**
+ * License state: "unset" | "valid" | "expired" | "invalid".
+ * @returns {string}
+ */
+export function licenseStatus() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        wasm.licenseStatus(retptr);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        deferred1_0 = r0;
+        deferred1_1 = r1;
+        return getStringFromWasm0(r0, r1);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
  * Model input for one frame: planar `f32` RGB, 384x384, normalised to `[-1, 1]`.
  *
  * The browser cannot use `ort` (the crate has no wasm backend), so the graph runs
@@ -507,6 +535,21 @@ export function modelInput(rgba, width, height, rotation_degrees) {
 }
 
 /**
+ * Present an offline license string. Returns true iff currently valid.
+ * Process-global, matching the native bindings (see docs/licensing.md).
+ * Free functions (not WasmScanner methods) so `engine.js` can reach them via
+ * the module namespace alongside `modelInput`/`decodeModelOutputs`.
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function setLicense(text) {
+    const ptr0 = passStringToWasm0(text, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.setLicense(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
  * Number of worker threads available to the engine. Always 1 in the default
  * single-threaded build; higher when compiled with the `parallel` feature and
  * served with cross-origin isolation.
@@ -535,6 +578,10 @@ function __wbg_get_imports() {
         },
         __wbg_new_bb74001155cb8ca8: function() {
             const ret = new Error();
+            return ret;
+        },
+        __wbg_now_463ac581d2fc7ea3: function() {
+            const ret = Date.now();
             return ret;
         },
         __wbg_stack_575c4e0918581b9c: function(arg0, arg1) {

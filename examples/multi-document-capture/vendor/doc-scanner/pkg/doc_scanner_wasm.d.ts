@@ -130,6 +130,11 @@ export class WasmScanner {
 }
 
 /**
+ * Forget any presented license (back to unset/dev state).
+ */
+export function clearLicense(): void;
+
+/**
  * Decode the three head tensors into `[x0, y0, .. x3, y3, confidence]`.
  *
  * The tensors come back from `onnxruntime-web` flattened: `seg` `1x1x96x96`,
@@ -148,6 +153,11 @@ export function decodeModelOutputs(seg: Float32Array | number[], heatmap: Float3
 export function engineVersion(): string;
 
 /**
+ * License state: "unset" | "valid" | "expired" | "invalid".
+ */
+export function licenseStatus(): string;
+
+/**
  * Model input for one frame: planar `f32` RGB, 384x384, normalised to `[-1, 1]`.
  *
  * The browser cannot use `ort` (the crate has no wasm backend), so the graph runs
@@ -159,6 +169,14 @@ export function engineVersion(): string;
  * Returns an empty array when the frame is too small for `width * height * 4`.
  */
 export function modelInput(rgba: Uint8Array | number[], width: number, height: number, rotation_degrees: number): Float32Array;
+
+/**
+ * Present an offline license string. Returns true iff currently valid.
+ * Process-global, matching the native bindings (see docs/licensing.md).
+ * Free functions (not WasmScanner methods) so `engine.js` can reach them via
+ * the module namespace alongside `modelInput`/`decodeModelOutputs`.
+ */
+export function setLicense(text: string): boolean;
 
 /**
  * Number of worker threads available to the engine. Always 1 in the default
@@ -174,6 +192,7 @@ export interface InitOutput {
     readonly __wbg_detectresult_free: (a: number, b: number) => void;
     readonly __wbg_pageimage_free: (a: number, b: number) => void;
     readonly __wbg_wasmscanner_free: (a: number, b: number) => void;
+    readonly clearLicense: () => void;
     readonly decodeModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly detectresult_confidence: (a: number) => number;
     readonly detectresult_corners: (a: number, b: number) => void;
@@ -181,10 +200,12 @@ export interface InitOutput {
     readonly detectresult_motion: (a: number) => number;
     readonly detectresult_stabilityProgress: (a: number) => number;
     readonly engineVersion: (a: number) => void;
+    readonly licenseStatus: (a: number) => void;
     readonly modelInput: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly pageimage_data: (a: number, b: number) => void;
     readonly pageimage_height: (a: number) => number;
     readonly pageimage_width: (a: number) => number;
+    readonly setLicense: (a: number, b: number) => number;
     readonly threadCount: () => number;
     readonly wasmscanner_detectRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasmscanner_hasModel: (a: number) => number;

@@ -1,0 +1,38 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const __wbg_detectresult_free: (a: number, b: number) => void;
+export const __wbg_pageimage_free: (a: number, b: number) => void;
+export const __wbg_wasmscanner_free: (a: number, b: number) => void;
+export const clearLicense: () => void;
+export const decodeModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
+export const detectresult_confidence: (a: number) => number;
+export const detectresult_corners: (a: number, b: number) => void;
+export const detectresult_isStable: (a: number) => number;
+export const detectresult_motion: (a: number) => number;
+export const detectresult_stabilityProgress: (a: number) => number;
+export const engineVersion: (a: number) => void;
+export const licenseStatus: (a: number) => void;
+export const modelInput: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+export const pageimage_data: (a: number, b: number) => void;
+export const pageimage_height: (a: number) => number;
+export const pageimage_width: (a: number) => number;
+export const setLicense: (a: number, b: number) => number;
+export const threadCount: () => number;
+export const wasmscanner_detectRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+export const wasmscanner_hasModel: (a: number) => number;
+export const wasmscanner_new: () => number;
+export const wasmscanner_processRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
+export const wasmscanner_processRgbaPage: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
+export const wasmscanner_processRgbaPageSized: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
+export const wasmscanner_processRgbaSized: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => void;
+export const wasmscanner_reset: (a: number) => void;
+export const wasmscanner_scanRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+export const wasmscanner_scanRgbaPage: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
+export const wasmscanner_withOptions: (a: number, b: number, c: number) => number;
+export const __wbindgen_export: (a: number, b: number, c: number) => void;
+export const __wbindgen_export2: (a: number, b: number) => number;
+export const __wbindgen_export3: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_add_to_stack_pointer: (a: number) => number;
+export const __wbindgen_start: () => void;
