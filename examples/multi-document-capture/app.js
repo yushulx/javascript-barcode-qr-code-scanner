@@ -81,6 +81,8 @@ const stableInput = document.getElementById("stable-frame-count");
 const iouValue = document.getElementById("iou-threshold-value");
 const areaValue = document.getElementById("area-threshold-value");
 const stableValue = document.getElementById("stable-frame-count-value");
+const resolutionSelect = document.getElementById("resolution-select");
+const resolutionHint = document.getElementById("resolution-hint");
 
 const engineSwitch = document.getElementById("engine-switch");
 const engineHint = document.getElementById("engine-hint");
@@ -1114,6 +1116,98 @@ function toggleSaveMenu() {
     saveMenu.style.top = `${rect.bottom + 6}px`;
 }
 
+// Camera resolution presets. "auto" sends no size constraints (the browser
+// picks its default mode); the rest are *ideal* targets so an unsupported
+// size falls back to the closest mode the camera offers instead of failing.
+// The default preserves the historical behaviour (ideal 1920x1080).
+const RESOLUTION_STORAGE_KEY = "docMultiCapture.cameraResolution.v2";
+const RESOLUTION_PRESETS = {
+    "640x480": [640, 480],
+    "1280x720": [1280, 720],
+    "1920x1080": [1920, 1080],
+    "2560x1440": [2560, 1440],
+    "3840x2160": [3840, 2160],
+};
+let cameraResolution = "1920x1080";
+
+function loadResolutionPreference() {
+    try {
+        const saved = localStorage.getItem(RESOLUTION_STORAGE_KEY);
+        if (saved === "auto" || RESOLUTION_PRESETS[saved]) {
+            cameraResolution = saved;
+        }
+    } catch (_) {
+        /* storage can be blocked (privacy mode); the default stands */
+    }
+    if (resolutionSelect) resolutionSelect.value = cameraResolution;
+}
+
+function saveResolutionPreference() {
+    try {
+        localStorage.setItem(RESOLUTION_STORAGE_KEY, cameraResolution);
+    } catch (_) {
+        /* see loadResolutionPreference */
+    }
+}
+
+function resolutionConstraint() {
+    const size = RESOLUTION_PRESETS[cameraResolution];
+    if (!size) return {};
+    return { width: { ideal: size[0] }, height: { ideal: size[1] } };
+}
+
+function actualStreamResolution() {
+    const track = mediaStream && mediaStream.getVideoTracks()[0];
+    const settings = track ? track.getSettings() : {};
+    return settings.width && settings.height ? `${settings.width} × ${settings.height}` : null;
+}
+
+function syncResolutionHint() {
+    if (!resolutionHint) return;
+    const actual = actualStreamResolution();
+    resolutionHint.textContent =
+        (actual ? `Current stream: ${actual}. ` : "") +
+        "Higher resolution gives sharper captures; detection runs on a downscaled copy either way.";
+}
+
+async function applyResolutionChange() {
+    const track = mediaStream && mediaStream.getVideoTracks()[0];
+    if (!track) {
+        syncResolutionHint();
+        return;
+    }
+    try {
+        if (cameraResolution === "auto") {
+            // No size constraint to apply in place — restart the camera so
+            // the browser picks its own default mode.
+            throw new Error("auto preset requires a camera restart");
+        }
+        await track.applyConstraints(resolutionConstraint());
+        syncResolutionHint();
+        showToast(`Resolution: ${actualStreamResolution() || cameraResolution.replace("x", " × ")}`);
+    } catch (error) {
+        // applyConstraints cannot change size on some browsers/devices;
+        // restart the same camera through getUserMedia instead.
+        console.warn("[demo] in-place resolution change failed; restarting camera:", error);
+        try {
+            await initCamera(currentDeviceId, null);
+        } catch (_) {
+            await initCamera(null, currentFacingMode);
+        }
+        syncResolutionHint();
+        showToast(`Resolution: ${actualStreamResolution() || cameraResolution}`);
+    }
+}
+
+function bindResolutionSelect() {
+    if (!resolutionSelect) return;
+    resolutionSelect.addEventListener("change", async () => {
+        cameraResolution = resolutionSelect.value;
+        saveResolutionPreference();
+        await applyResolutionChange();
+    });
+}
+
 async function refreshCameraList() {
     try {
         const devices = await navigator.mediaDevices.enumerateDevices();
@@ -1143,10 +1237,7 @@ function resetActivePerf() {
 }
 
 async function initCamera(deviceId = null, facingMode = null) {
-    const video = {
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-    };
+    const video = { ...resolutionConstraint() };
     if (deviceId) {
         video.deviceId = { exact: deviceId };
     } else {
@@ -1182,6 +1273,7 @@ async function initCamera(deviceId = null, facingMode = null) {
     if (docScanner) docScanner.reset();
     resetActivePerf();
     await refreshCameraList();
+    syncResolutionHint();
 }
 
 async function switchCamera() {
@@ -2454,7 +2546,9 @@ function wireEvents() {
 
 async function bootstrap() {
     loadEnginePreference();
+    loadResolutionPreference();
     bindSettingRanges();
+    bindResolutionSelect();
     wireEvents();
     updateEngineUi();
     initOverlay.classList.remove("hidden");

@@ -527,6 +527,21 @@ input[type="range"] {
     width: 100%;
 }
 
+.setting-select {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 14px;
+    color: #e2e2e2;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    outline: none;
+}
+
+.setting-select:focus {
+    border-color: var(--dy-orange);
+}
+
 .switch-row {
     display: flex;
     align-items: center;

@@ -52,6 +52,18 @@
             </div>
             <div class="settings-body">
                 <div class="setting-item">
+                    <label for="resolution-select">Camera Resolution</label>
+                    <select id="resolution-select" class="setting-select">
+                        <option value="auto">Auto (camera default)</option>
+                        <option value="640x480">640 × 480 (SD)</option>
+                        <option value="1280x720">1280 × 720 (HD)</option>
+                        <option value="1920x1080" selected>1920 × 1080 (Full HD)</option>
+                        <option value="2560x1440">2560 × 1440 (QHD)</option>
+                        <option value="3840x2160">3840 × 2160 (4K UHD)</option>
+                    </select>
+                    <p class="setting-hint" id="resolution-hint">Higher resolution gives sharper captures; detection runs on a downscaled copy either way.</p>
+                </div>
+                <div class="setting-item">
                     <label>Detection Engine</label>
                     <div class="engine-switch" id="engine-switch" role="group" aria-label="Detection engine">
                         <button type="button" class="engine-option" data-engine="dynamsoft">Dynamsoft DDN</button>
