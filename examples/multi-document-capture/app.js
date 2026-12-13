@@ -189,6 +189,7 @@ let ortLib = null;
 let onnxSession = null;
 let onnxReady = false;
 let onnxBackend = null;
+let onnxModelName = "doc_scanner_fp16.onnx";
 let onnxLoadState = "pending"; // pending | loading | ready | failed
 let wasmFrameCanvas = null;
 let wasmFrameCtx = null;
@@ -1571,21 +1572,22 @@ function updateEngineUi() {
         engineHint.textContent =
             (onnxReady || docScannerReady)
                 ? "Dynamsoft DDN is unavailable (license or network). DocScanner is active" +
-                  (onnxReady ? " (ONNX/WebGPU)." : " (geometry, no ONNX).")
+                  (onnxReady ? ` (ONNX/${onnxBackend || "WebGPU"}).` : " (geometry, no ONNX).")
                 : "Neither Dynamsoft DDN nor DocScanner is available.";
     } else if (onnxReady) {
-        engineHint.textContent = "DocScanner ONNX runs doc_scanner_fp16.onnx via onnxruntime-web (WebGPU).";
+        engineHint.textContent =
+            `DocScanner ONNX runs ${onnxModelName} via onnxruntime-web (${onnxBackend || "WebGPU"}).`;
     } else if (onnxLoadState === "loading" || onnxLoadState === "pending") {
-        engineHint.textContent = "Loading DocScanner ONNX (WebGPU)…";
+        engineHint.textContent = "Loading DocScanner ONNX…";
     } else if (docScannerReady) {
-        engineHint.textContent = "WebGPU is not available, so DocScanner runs the geometry detector without ONNX.";
+        engineHint.textContent = "ONNX is unavailable, so DocScanner runs the geometry detector without ONNX.";
     } else {
         engineHint.textContent = "DocScanner is unavailable on this browser; Dynamsoft DDN only.";
     }
 
     const notices = [];
     if (detectionEngine === ENGINES.DOCSCANNER && onnxLoadState === "unavailable" && docScannerReady) {
-        notices.push("WebGPU is not available — using the DocScanner geometry detector (no ONNX model).");
+        notices.push("ONNX is unavailable — using the DocScanner geometry detector (no ONNX model).");
     }
     if (!ddnReady && detectionEngine === ENGINES.DOCSCANNER) {
         notices.push("Dynamsoft DDN is unavailable — DocScanner is active.");
@@ -1665,10 +1667,19 @@ async function loadOnnxEngine() {
     onnxLoadState = "loading";
     updateEngineUi();
     try {
-        // WebGPU only. A WASM ONNX session on a static host is single-threaded and
-        // slower than the geometry detector, so when WebGPU is unavailable the
-        // DocScanner engine runs the no-ONNX geometry detector instead (the UI
-        // shows a bottom notice).
+        ortLib = await loadOrt();
+    } catch (error) {
+        onnxSession = null;
+        onnxReady = false;
+        onnxBackend = null;
+        onnxLoadState = "unavailable";
+        console.info("[demo] onnxruntime-web unavailable:", error?.message || error);
+        updateEngineUi();
+        return;
+    }
+
+    // 1. Prefer WebGPU + FP16 when available (fast GPU path).
+    try {
         if (!navigator.gpu) {
             throw new Error("navigator.gpu is unavailable");
         }
@@ -1676,7 +1687,6 @@ async function loadOnnxEngine() {
         if (!adapter) {
             throw new Error("no WebGPU adapter");
         }
-        ortLib = await loadOrt();
         const modelUrl = new URL("vendor/doc-scanner/models/doc_scanner_fp16.onnx", document.baseURI).href;
         const response = await fetch(modelUrl);
         if (!response.ok) throw new Error(`model fetch returned ${response.status}`);
@@ -1685,20 +1695,48 @@ async function loadOnnxEngine() {
             executionProviders: ["webgpu"],
         });
         onnxBackend = "WebGPU";
+        onnxModelName = "doc_scanner_fp16.onnx";
         onnxReady = true;
         onnxLoadState = "ready";
         console.info(
             `[demo] DocScanner ONNX ready: doc_scanner_fp16.onnx ` +
             `(${(bytes.byteLength / 1e6).toFixed(1)} MB, WebGPU)`
         );
-    } catch (error) {
+        updateEngineUi();
+        return;
+    } catch (webgpuError) {
+        console.info(
+            "[demo] WebGPU ONNX unavailable; falling back to WASM INT8:",
+            webgpuError?.message || webgpuError
+        );
+    }
+
+    // 2. Fallback to WASM + INT8 (U8S8 + ReLU6) so phones/browsers without
+    // WebGPU still run the learned neural detector instead of geometry-only.
+    try {
+        const modelUrl = new URL("vendor/doc-scanner/models/doc_scanner_int8.onnx", document.baseURI).href;
+        const response = await fetch(modelUrl);
+        if (!response.ok) throw new Error(`int8 model fetch returned ${response.status}`);
+        const bytes = await response.arrayBuffer();
+        onnxSession = await ortLib.InferenceSession.create(bytes, {
+            executionProviders: ["wasm"],
+        });
+        onnxBackend = "WASM INT8";
+        onnxModelName = "doc_scanner_int8.onnx";
+        onnxReady = true;
+        onnxLoadState = "ready";
+        console.info(
+            `[demo] DocScanner ONNX ready: doc_scanner_int8.onnx ` +
+            `(${(bytes.byteLength / 1e6).toFixed(1)} MB, WASM INT8)`
+        );
+    } catch (wasmError) {
         onnxSession = null;
         onnxReady = false;
         onnxBackend = null;
         onnxLoadState = "unavailable";
         console.info(
-            "[demo] WebGPU ONNX unavailable; DocScanner will use the geometry detector:",
-            error?.message || error
+            "[demo] ONNX unavailable (WebGPU and WASM failed); using geometry detector:",
+            wasmError?.message || wasmError
         );
     }
     updateEngineUi();
