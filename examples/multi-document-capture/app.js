@@ -75,6 +75,7 @@ const settingsOverlay = document.getElementById("settings-overlay");
 const closeSettingsBtn = document.getElementById("close-settings-btn");
 const saveSettingsBtn = document.getElementById("save-settings-btn");
 const autoToggle = document.getElementById("auto-toggle");
+const debugToggle = document.getElementById("debug-toggle");
 const iouInput = document.getElementById("iou-threshold");
 const areaInput = document.getElementById("area-threshold");
 const stableInput = document.getElementById("stable-frame-count");
@@ -157,14 +158,15 @@ let editState = null;
 
 /* Detection-engine comparison: two user choices.
  *
- * "docscanner" (the default) runs the learned document model
- * (doc_scanner_fp16.onnx) through onnxruntime-web, WebGPU first with a WASM
- * fallback; the compiled WASM geometry detector answers only when the model
- * returns nothing. "dynamsoft" is Dynamsoft Document Detection. Only boundary
- * detection switches - rectification and normalization remain Dynamsoft's.
+ * "docscanner" (the default) runs the vendored doc-scanner WASM SDK with the
+ * neural model weights compiled directly into the WebAssembly SIMD binary;
+ * "dynamsoft" is Dynamsoft Document Detection. Only boundary detection
+ * switches - rectification and normalization remain Dynamsoft's (with
+ * DocScanner's WASM rectifier as offline/no-license fallback).
  *
- * The geometry scanner's temporal filter is per-instance state, so it is created
- * once and reused; switching engines resets it. The ONNX path has no filter. */
+ * The scanner instance holds temporal filter state, so it is created once and
+ * reused across camera frames; switching engines or scanning a one-off gallery
+ * image resets it. */
 const ENGINES = {
     DYNAMSOFT: "dynamsoft",
     DOCSCANNER: "docscanner",
@@ -182,33 +184,26 @@ let preferredEngine = ENGINES.DOCSCANNER;
 const DOCSCANNER_LICENSE =
     "eyJleHAiOjE3OTc1NzMyNDIsImZlYXR1cmVzIjpbXSwiaWF0IjoxNzk2OTY4NDQyLCJsaWNlbnNlZSI6ImphdmFzY3JpcHQtYmFyY29kZS1xci1jb2RlLXNjYW5uZXIgZGVtbyAoNy1kYXkpIiwidiI6MX0.tQBqzsBPThHBNJ8bb-BaE5yay_6bfQWXFIB8NTYdj1Znik8iNWjd9WteKZrqQgY8k6605uLw4xSGsDKgY50SCA";
 let docScannerLicensed = false;
-let docScannerModule = null;
 let docScanner = null;
 let docScannerReady = false;
-let ortLib = null;
-let onnxSession = null;
-let onnxReady = false;
-let onnxBackend = null;
-let onnxModelName = "doc_scanner_fp16.onnx";
-let onnxLoadState = "pending"; // pending | loading | ready | failed
 let wasmFrameCanvas = null;
 let wasmFrameCtx = null;
-let onnxFrameCanvas = null;
-let onnxFrameCtx = null;
-let onnxRunQueue = Promise.resolve();
 let ddnReady = false;
 
-const ONNX_INPUT_SIZE = 384;
-const ONNX_MIN_CONFIDENCE = 0.5;
+const DOCSCANNER_MAX_SIDE = 640;
+const DOCSCANNER_MIN_CONFIDENCE = 0.5;
 
-/* Last measurement per engine, so switching does not erase the comparison.
- * detectMs and intervalMs are exponential moving averages; the interval is the
- * completed-frame period, which is what the FPS figure derives from. `source`
- * records which detector answered in the ONNX mode ("model" or "fallback"). */
-const perfByEngine = {
-    [ENGINES.DYNAMSOFT]: { detectMs: 0, intervalMs: 0, confidence: NaN, lastDoneTs: 0, source: null },
-    [ENGINES.DOCSCANNER]: { detectMs: 0, intervalMs: 0, confidence: NaN, lastDoneTs: 0, source: null },
-};
+/* Last measurement per detector, so switching does not erase the comparison.
+ * Keys are "dynamsoft" and "docscanner". detectMs and intervalMs are exponential
+ * moving averages; the interval is the completed-frame period, which is what
+ * the FPS figure derives from. `source` records which detector answered
+ * ("builtin", "classical", or "ddn"). */
+const perfByDetector = Object.fromEntries(
+    ["dynamsoft", "docscanner"].map((key) => [
+        key,
+        { detectMs: 0, intervalMs: 0, confidence: NaN, lastDoneTs: 0, lastUsedTs: 0, source: null },
+    ]),
+);
 
 const quadStabilizer = {
     enabled: true,
@@ -1209,6 +1204,43 @@ function bindResolutionSelect() {
     });
 }
 
+const DEBUG_OVERLAY_STORAGE_KEY = "docMultiCapture.debugOverlay.v1";
+let debugOverlayVisible = false;
+
+function updateDebugOverlayVisibility() {
+    if (engineHud) {
+        engineHud.classList.toggle("hidden", !debugOverlayVisible);
+    }
+}
+
+function loadDebugOverlayPreference() {
+    debugOverlayVisible = false;
+    try {
+        debugOverlayVisible = localStorage.getItem(DEBUG_OVERLAY_STORAGE_KEY) === "1";
+    } catch (_) {
+        /* storage can be blocked (privacy mode); default stays off */
+    }
+    if (debugToggle) debugToggle.checked = debugOverlayVisible;
+    updateDebugOverlayVisibility();
+}
+
+function saveDebugOverlayPreference() {
+    try {
+        localStorage.setItem(DEBUG_OVERLAY_STORAGE_KEY, debugOverlayVisible ? "1" : "0");
+    } catch (_) {
+        /* see loadDebugOverlayPreference */
+    }
+}
+
+function bindDebugToggle() {
+    if (!debugToggle) return;
+    debugToggle.addEventListener("change", () => {
+        debugOverlayVisible = debugToggle.checked;
+        saveDebugOverlayPreference();
+        updateDebugOverlayVisibility();
+    });
+}
+
 async function refreshCameraList() {
     try {
         const devices = await navigator.mediaDevices.enumerateDevices();
@@ -1226,7 +1258,7 @@ async function refreshCameraList() {
 }
 
 function resetActivePerf() {
-    const perf = perfByEngine[detectionEngine];
+    const perf = perfByDetector[detectorKey()];
     if (perf) {
         perf.detectMs = 0;
         perf.intervalMs = 0;
@@ -1455,17 +1487,15 @@ async function processGalleryFile(file) {
 
     try {
         const startedAt = performance.now();
+        const perfKey = detectorKey();
         let detection;
-        if (detectionEngine === ENGINES.DOCSCANNER && onnxReady) {
-            // Squash to the network input, but report corners in the original
-            // image's pixel space for the normalizer.
-            const input = document.createElement("canvas");
-            input.width = ONNX_INPUT_SIZE;
-            input.height = ONNX_INPUT_SIZE;
-            input.getContext("2d").drawImage(baseCanvas, 0, 0, ONNX_INPUT_SIZE, ONNX_INPUT_SIZE);
-            detection = await detectWithOnnx(input, baseCanvas.width, baseCanvas.height);
-        } else if (detectionEngine === ENGINES.DOCSCANNER && docScannerReady) {
-            detection = detectQuadFromCanvas(baseCanvas);
+        if (detectionEngine === ENGINES.DOCSCANNER && docScannerReady) {
+            docScanner.reset();
+            try {
+                detection = detectQuadFromCanvas(baseCanvas);
+            } finally {
+                docScanner.reset();
+            }
         } else {
             detection = await feedback.run("Detecting document boundary…", () =>
                 detectQuadWithDynamsoft(baseCanvas)
@@ -1474,9 +1504,9 @@ async function processGalleryFile(file) {
         const elapsed = performance.now() - startedAt;
         // One-shot: record the latency and confidence, but not a frame interval -
         // it would be measured across however long the user waited to import.
-        recordDetectionPerf(detectionEngine, elapsed, detection.confidence, false, detection.source);
+        recordDetectionPerf(perfKey, elapsed, detection.confidence, false, detection.source);
         console.info(
-            `[demo] ${detectionEngine} gallery detect: ${elapsed.toFixed(1)} ms ` +
+            `[demo] ${perfKey} gallery detect: ${elapsed.toFixed(1)} ms ` +
             `(${detection.source || "?"}${Number.isFinite(detection.confidence) ? `, ${Math.round(detection.confidence * 100)}%` : ""})`
         );
         const quad = detection.quad;
@@ -1525,6 +1555,11 @@ function saveEnginePreference() {
     }
 }
 
+/** Perf bucket for whatever answers a detection right now. */
+function detectorKey() {
+    return detectionEngine === ENGINES.DOCSCANNER ? "docscanner" : "dynamsoft";
+}
+
 function formatPerf(p) {
     if (!p || !p.detectMs) return "— ms";
     const fps = p.intervalMs > 0 ? 1000 / p.intervalMs : 0;
@@ -1535,28 +1570,29 @@ function formatPerf(p) {
 }
 
 function engineName(engine) {
-    if (engine === ENGINES.DOCSCANNER) {
-        return onnxReady
-            ? `DocScanner ONNX · ${onnxBackend || "WebGPU"}`
-            : "DocScanner geometry (no ONNX)";
-    }
-    return "Dynamsoft DDN";
+    return engine === ENGINES.DOCSCANNER ? "DocScanner" : "Dynamsoft DDN";
 }
 
-function engineShort(engine) {
-    if (engine !== ENGINES.DOCSCANNER) return "DDN";
-    return onnxReady ? "ONNX" : "GEO";
+function detectorShort(key) {
+    return key === "dynamsoft" ? "DDN" : "SDK";
 }
 
 function renderPerfHud() {
-    const p = perfByEngine[detectionEngine];
+    const key = detectorKey();
     engineHudName.textContent = engineName(detectionEngine);
-    engineHudMetrics.textContent = formatPerf(p);
-    const other = ENGINE_ORDER.find(
-        (engine) => engine !== detectionEngine && perfByEngine[engine] && perfByEngine[engine].detectMs
-    );
-    engineHudAlt.textContent = other
-        ? `${engineShort(other)} last: ${formatPerf(perfByEngine[other])}`
+    engineHudMetrics.textContent = formatPerf(perfByDetector[key]);
+    // Compare against whichever other detector ran most recently, so the alt
+    // line follows an A/B across engines.
+    let otherKey = null;
+    for (const candidate of Object.keys(perfByDetector)) {
+        const other = perfByDetector[candidate];
+        if (candidate === key || !other.detectMs) continue;
+        if (!otherKey || other.lastUsedTs > perfByDetector[otherKey].lastUsedTs) {
+            otherKey = candidate;
+        }
+    }
+    engineHudAlt.textContent = otherKey
+        ? `${detectorShort(otherKey)} last: ${formatPerf(perfByDetector[otherKey])}`
         : "";
 }
 
@@ -1564,32 +1600,23 @@ function updateEngineUi() {
     engineSwitch.querySelectorAll(".engine-option").forEach((btn) => {
         const engine = btn.dataset.engine;
         btn.classList.toggle("active", engine === detectionEngine);
-        btn.disabled = engine === ENGINES.DYNAMSOFT
-            ? !ddnReady
-            : !(onnxReady || docScannerReady);
+        btn.disabled = engine === ENGINES.DYNAMSOFT ? !ddnReady : !docScannerReady;
     });
-    if (!ddnReady) {
+
+    if (!ddnReady && !docScannerReady) {
+        engineHint.textContent = "Neither Dynamsoft DDN nor DocScanner is available.";
+    } else if (!ddnReady) {
         engineHint.textContent =
-            (onnxReady || docScannerReady)
-                ? "Dynamsoft DDN is unavailable (license or network). DocScanner is active" +
-                  (onnxReady ? ` (ONNX/${onnxBackend || "WebGPU"}).` : " (geometry, no ONNX).")
-                : "Neither Dynamsoft DDN nor DocScanner is available.";
-    } else if (onnxReady) {
-        engineHint.textContent =
-            `DocScanner ONNX runs ${onnxModelName} via onnxruntime-web (${onnxBackend || "WebGPU"}).`;
-    } else if (onnxLoadState === "loading" || onnxLoadState === "pending") {
-        engineHint.textContent = "Loading DocScanner ONNX…";
-    } else if (docScannerReady) {
-        engineHint.textContent = "ONNX is unavailable, so DocScanner runs the geometry detector without ONNX.";
-    } else {
+            "Dynamsoft DDN is unavailable (license or network); DocScanner is the only detector.";
+    } else if (!docScannerReady) {
         engineHint.textContent = "DocScanner is unavailable on this browser; Dynamsoft DDN only.";
+    } else {
+        engineHint.textContent =
+            "Boundary detection only; rectification and normalization are shared by both engines.";
     }
 
     const notices = [];
-    if (detectionEngine === ENGINES.DOCSCANNER && onnxLoadState === "unavailable" && docScannerReady) {
-        notices.push("ONNX is unavailable — using the DocScanner geometry detector (no ONNX model).");
-    }
-    if (!ddnReady && detectionEngine === ENGINES.DOCSCANNER) {
+    if (detectionEngine === ENGINES.DOCSCANNER && !ddnReady) {
         notices.push("Dynamsoft DDN is unavailable — DocScanner is active.");
     }
     if (notices.length) {
@@ -1606,10 +1633,8 @@ async function loadDocScannerEngine() {
         const url = new URL("vendor/doc-scanner/pkg/doc_scanner_wasm.js", document.baseURI).href;
         const mod = await import(url);
         await mod.default();
-        docScannerModule = mod;
-        // Present the embedded demo license before any scanning. On failure
-        // (expired/tampered) throw into the catch below: DocScanner reports
-        // unavailable and the demo runs on DDN only — by design.
+        // Present the embedded demo license before creating WasmScanner: the
+        // embedded model checks license permission at construction time.
         docScannerLicensed = mod.setLicense(DOCSCANNER_LICENSE);
         console.info(
             `[demo] DocScanner license: ${mod.licenseStatus()} ` +
@@ -1618,132 +1643,22 @@ async function loadDocScannerEngine() {
         if (!docScannerLicensed) {
             throw new Error(`DocScanner license ${mod.licenseStatus()} — demo build expired or invalid`);
         }
-        // Geometry scanner: the SDK's own defaults (640 px analysis, 2400 px
-        // output cap, 0.30 min confidence). It is the no-ONNX mode used when
-        // WebGPU is unavailable.
-        docScanner = new mod.WasmScanner();
+        docScanner = mod.WasmScanner.withOptions(DOCSCANNER_MAX_SIDE, 2400, DOCSCANNER_MIN_CONFIDENCE);
         docScannerReady = true;
         console.info(
             `[demo] DocScanner WASM ready: engine ${mod.engineVersion()}, ` +
+            `detector ${docScanner.detector} (model=${docScanner.hasModel}), ` +
             `${mod.threadCount()} thread(s)`
         );
     } catch (error) {
         docScannerReady = false;
         console.warn("[demo] DocScanner WASM unavailable:", error);
     }
-    await loadOnnxEngine();
     applyPreferredEngine();
 }
 
-async function loadOrt() {
-    if (globalThis.ort) return globalThis.ort;
-    await new Promise((resolve, reject) => {
-        const el = document.createElement("script");
-        // The webgpu bundle carries the WebGPU (JSEP) execution provider and the
-        // jsep wasm, which also serves the wasm fallback. The default ort.min.js
-        // is wasm-only and silently ignores a webgpu provider request.
-        el.src = new URL("vendor/doc-scanner/ort/ort.webgpu.min.js", document.baseURI).href;
-        el.onload = resolve;
-        el.onerror = () => reject(new Error("onnxruntime-web failed to load"));
-        document.head.appendChild(el);
-    });
-    const ort = globalThis.ort;
-    if (!ort) throw new Error("ort.webgpu.min.js loaded but `ort` is undefined");
-    // A static host sends no COOP/COEP headers, so SharedArrayBuffer is
-    // unavailable and a multi-threaded wasm session cannot start. WebGPU does not
-    // need it. wasmPaths must be absolute or ORT treats it as a bare import.
-    ort.env.wasm.wasmPaths = new URL("vendor/doc-scanner/ort/", document.baseURI).href;
-    ort.env.wasm.numThreads = 1;
-    ort.env.webgpu.powerPreference = "high-performance";
-    ort.env.logLevel = "error";
-    return ort;
-}
-
-async function loadOnnxEngine() {
-    if (!docScannerModule || !docScannerLicensed) {
-        onnxLoadState = "unavailable";
-        return;
-    }
-    onnxLoadState = "loading";
-    updateEngineUi();
-    try {
-        ortLib = await loadOrt();
-    } catch (error) {
-        onnxSession = null;
-        onnxReady = false;
-        onnxBackend = null;
-        onnxLoadState = "unavailable";
-        console.info("[demo] onnxruntime-web unavailable:", error?.message || error);
-        updateEngineUi();
-        return;
-    }
-
-    // 1. Prefer WebGPU + FP16 when available (fast GPU path).
-    try {
-        if (!navigator.gpu) {
-            throw new Error("navigator.gpu is unavailable");
-        }
-        const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
-        if (!adapter) {
-            throw new Error("no WebGPU adapter");
-        }
-        const modelUrl = new URL("vendor/doc-scanner/models/doc_scanner_fp16.onnx", document.baseURI).href;
-        const response = await fetch(modelUrl);
-        if (!response.ok) throw new Error(`model fetch returned ${response.status}`);
-        const bytes = await response.arrayBuffer();
-        onnxSession = await ortLib.InferenceSession.create(bytes, {
-            executionProviders: ["webgpu"],
-        });
-        onnxBackend = "WebGPU";
-        onnxModelName = "doc_scanner_fp16.onnx";
-        onnxReady = true;
-        onnxLoadState = "ready";
-        console.info(
-            `[demo] DocScanner ONNX ready: doc_scanner_fp16.onnx ` +
-            `(${(bytes.byteLength / 1e6).toFixed(1)} MB, WebGPU)`
-        );
-        updateEngineUi();
-        return;
-    } catch (webgpuError) {
-        console.info(
-            "[demo] WebGPU ONNX unavailable; falling back to WASM INT8:",
-            webgpuError?.message || webgpuError
-        );
-    }
-
-    // 2. Fallback to WASM + INT8 (U8S8 + ReLU6) so phones/browsers without
-    // WebGPU still run the learned neural detector instead of geometry-only.
-    try {
-        const modelUrl = new URL("vendor/doc-scanner/models/doc_scanner_int8.onnx", document.baseURI).href;
-        const response = await fetch(modelUrl);
-        if (!response.ok) throw new Error(`int8 model fetch returned ${response.status}`);
-        const bytes = await response.arrayBuffer();
-        onnxSession = await ortLib.InferenceSession.create(bytes, {
-            executionProviders: ["wasm"],
-        });
-        onnxBackend = "WASM INT8";
-        onnxModelName = "doc_scanner_int8.onnx";
-        onnxReady = true;
-        onnxLoadState = "ready";
-        console.info(
-            `[demo] DocScanner ONNX ready: doc_scanner_int8.onnx ` +
-            `(${(bytes.byteLength / 1e6).toFixed(1)} MB, WASM INT8)`
-        );
-    } catch (wasmError) {
-        onnxSession = null;
-        onnxReady = false;
-        onnxBackend = null;
-        onnxLoadState = "unavailable";
-        console.info(
-            "[demo] ONNX unavailable (WebGPU and WASM failed); using geometry detector:",
-            wasmError?.message || wasmError
-        );
-    }
-    updateEngineUi();
-}
-
 function isEngineAvailable(engine) {
-    if (engine === ENGINES.DOCSCANNER) return onnxReady || docScannerReady;
+    if (engine === ENGINES.DOCSCANNER) return docScannerReady;
     return ddnReady;
 }
 
@@ -1771,7 +1686,7 @@ function setDetectionEngine(engine, { persist = true } = {}) {
     resetStabilizer();
     clearOverlay();
     if (docScanner) docScanner.reset();
-    const p = perfByEngine[detectionEngine];
+    const p = perfByDetector[detectorKey()];
     if (p) {
         p.lastDoneTs = 0;
         p.intervalMs = 0;
@@ -1781,15 +1696,16 @@ function setDetectionEngine(engine, { persist = true } = {}) {
     showToast(`Detector: ${engineName(engine)}`);
 }
 
-function recordDetectionPerf(engine, ms, confidence, trackInterval = true, source = null) {
-    const p = perfByEngine[engine];
+function recordDetectionPerf(key, ms, confidence, trackInterval = true, source = null) {
+    const p = perfByDetector[key];
     if (!p) return;
     const alpha = 0.2;
+    const now = performance.now();
     p.detectMs = p.detectMs ? p.detectMs + alpha * (ms - p.detectMs) : ms;
     p.confidence = Number.isFinite(confidence) ? confidence : NaN;
     p.source = source;
+    p.lastUsedTs = now;
     if (trackInterval) {
-        const now = performance.now();
         if (p.lastDoneTs) {
             const interval = now - p.lastDoneTs;
             if (interval > 0 && interval < 5000) {
@@ -1819,9 +1735,9 @@ function quadAreaFraction(points, width, height) {
     return (Math.abs(doubled) * 0.5) / Math.max(1, width * height);
 }
 
-/** Reject geometry results that cannot be a page in a live preview: slivers,
- *  near-full-frame false positives, or a quad with a collapsed side. The ONNX
- *  path does not use this; the model's coverage gate owns its result. */
+/** Reject geometry-only results that cannot be a page: slivers, near-full-frame
+ *  false positives, or a quad with a collapsed side. When the embedded model is
+ *  active, the model's mask coverage gate owns its result. */
 function isPlausibleQuad(points, width, height) {
     const area = quadAreaFraction(points, width, height);
     if (area < 0.015 || area > 0.88) return false;
@@ -1834,29 +1750,51 @@ function isPlausibleQuad(points, width, height) {
     return minSide >= Math.min(width, height) * 0.06;
 }
 
-/** Run the WASM geometry engine on a canvas's own pixels (gallery import, or a
- *  video frame already drawn into the scratch canvas). Corners come back
- *  normalized, so they are scaled to the canvas here. */
-function detectQuadFromCanvas(canvas) {
-    const width = canvas.width;
-    const height = canvas.height;
-    const image = canvas.getContext("2d").getImageData(0, 0, width, height);
+/** Run the WASM DocScanner engine on a video or canvas source, downscaling to
+ *  DOCSCANNER_MAX_SIDE (preserving aspect ratio) before reading RGBA into WASM.
+ *  Corners come back normalized, so they are scaled to (srcW, srcH) here. */
+function detectQuadFromSource(source, srcW, srcH) {
+    if (!docScannerReady || !docScanner || !srcW || !srcH) {
+        return { quad: null, confidence: null, source: null };
+    }
+    const scale = Math.min(1, DOCSCANNER_MAX_SIDE / Math.max(srcW, srcH));
+    const cw = Math.max(16, Math.round(srcW * scale));
+    const ch = Math.max(16, Math.round(srcH * scale));
+    if (!wasmFrameCanvas) {
+        wasmFrameCanvas = document.createElement("canvas");
+    }
+    if (wasmFrameCanvas.width !== cw || wasmFrameCanvas.height !== ch) {
+        wasmFrameCanvas.width = cw;
+        wasmFrameCanvas.height = ch;
+        wasmFrameCtx = wasmFrameCanvas.getContext("2d", { willReadFrequently: true });
+    }
+    if (!wasmFrameCtx) {
+        wasmFrameCtx = wasmFrameCanvas.getContext("2d", { willReadFrequently: true });
+    }
+    wasmFrameCtx.drawImage(source, 0, 0, cw, ch);
+    const image = wasmFrameCtx.getImageData(0, 0, cw, ch);
     // A view, not a copy: wasm-bindgen reads the bytes straight out of this buffer.
     const rgba = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength);
-    const det = docScanner.detectRgba(rgba, width, height, 0, performance.now());
-    if (!det) return { quad: null, confidence: null, source: "geometry" };
+    const detector = docScanner.detector;
+    const det = docScanner.detectRgba(rgba, cw, ch, 0, performance.now());
+    if (!det) return { quad: null, confidence: null, source: detector };
     try {
         // Read the getters once (each copies out of wasm memory), then free: this
         // runs per frame, and leaving every result to the GC grows the heap.
-        const quad = normalizedToPixels(det.corners, width, height);
+        const quad = normalizedToPixels(det.corners, srcW, srcH);
+        const valid = docScanner.hasModel || isPlausibleQuad(quad, srcW, srcH);
         return {
-            quad: isPlausibleQuad(quad, width, height) ? quad : null,
+            quad: valid ? quad : null,
             confidence: det.confidence,
-            source: "geometry",
+            source: detector,
         };
     } finally {
         det.free();
     }
+}
+
+function detectQuadFromCanvas(canvas) {
+    return detectQuadFromSource(canvas, canvas.width, canvas.height);
 }
 
 async function detectQuadWithDynamsoft(source) {
@@ -1884,55 +1822,6 @@ async function detectQuadWithDynamsoft(source) {
     return { quad: null, confidence: null, source: "ddn" };
 }
 
-/** ONNX detection on a pre-squashed 384x384 canvas, model-only.
- *
- *  There is deliberately no geometry fallback here: a geometry false positive on
- *  a scene with no document is exactly the "border out of nowhere" failure. If
- *  the model returns nothing, the caller clears the overlay. `outputWidth` /
- *  `outputHeight` are the original frame dimensions the corners are reported in.
- *
- *  One ONNX session does not tolerate overlapping `run` calls; the camera loop
- *  and a one-shot scan can both ask, so calls are serialised. */
-function detectWithOnnx(inputCanvas, outputWidth, outputHeight) {
-    const run = onnxRunQueue.then(
-        () => detectWithOnnxNow(inputCanvas, outputWidth, outputHeight),
-        () => detectWithOnnxNow(inputCanvas, outputWidth, outputHeight),
-    );
-    onnxRunQueue = run.catch(() => {});
-    return run;
-}
-
-async function detectWithOnnxNow(inputCanvas, outputWidth, outputHeight) {
-    if (!onnxSession || !docScannerModule) {
-        return { quad: null, confidence: null, source: "model" };
-    }
-    const width = inputCanvas.width;
-    const height = inputCanvas.height;
-    const image = inputCanvas.getContext("2d").getImageData(0, 0, width, height);
-    const rgba = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength);
-    const modelInput = docScannerModule.modelInput(rgba, width, height, 0);
-    if (!modelInput || modelInput.length === 0) {
-        return { quad: null, confidence: null, source: "model" };
-    }
-    const tensor = new ortLib.Tensor("float32", modelInput, [1, 3, ONNX_INPUT_SIZE, ONNX_INPUT_SIZE]);
-    const out = await onnxSession.run({ image: tensor });
-    const decoded = docScannerModule.decodeModelOutputs(
-        out.seg.data, out.heatmap.data, out.offset.data, outputWidth, outputHeight
-    );
-    if (!decoded || decoded.length < 9) {
-        return { quad: null, confidence: null, source: "model" };
-    }
-    const confidence = decoded[8];
-    if (confidence < ONNX_MIN_CONFIDENCE) {
-        return { quad: null, confidence, source: "model" };
-    }
-    const quad = [];
-    for (let i = 0; i < 4; i += 1) {
-        quad.push({ x: decoded[i * 2] * outputWidth, y: decoded[i * 2 + 1] * outputHeight });
-    }
-    return { quad, confidence, source: "model" };
-}
-
 /** One detection on the live video, through whichever engine is selected.
  *  Both paths pay for their own frame grab, so the caller's timer means the
  *  same thing in both modes. */
@@ -1940,42 +1829,10 @@ async function detectCurrentFrame() {
     if (detectionEngine === ENGINES.DOCSCANNER) {
         const vw = videoElement.videoWidth;
         const vh = videoElement.videoHeight;
-        if (!vw || !vh) return { quad: null, confidence: null, source: null };
-
-        if (onnxReady) {
-            if (!onnxFrameCanvas) {
-                onnxFrameCanvas = document.createElement("canvas");
-            }
-            if (onnxFrameCanvas.width !== ONNX_INPUT_SIZE || onnxFrameCanvas.height !== ONNX_INPUT_SIZE) {
-                onnxFrameCanvas.width = ONNX_INPUT_SIZE;
-                onnxFrameCanvas.height = ONNX_INPUT_SIZE;
-                onnxFrameCtx = onnxFrameCanvas.getContext("2d", { willReadFrequently: true });
-            }
-            if (!onnxFrameCtx) {
-                onnxFrameCtx = onnxFrameCanvas.getContext("2d", { willReadFrequently: true });
-            }
-            // Squash straight to the network input: the 1080p frame never becomes
-            // an RGBA buffer in JS, which was most of the per-frame cost.
-            onnxFrameCtx.drawImage(videoElement, 0, 0, ONNX_INPUT_SIZE, ONNX_INPUT_SIZE);
-            return detectWithOnnx(onnxFrameCanvas, vw, vh);
+        if (!vw || !vh || !docScannerReady) {
+            return { quad: null, confidence: null, source: null };
         }
-
-        if (docScannerReady) {
-            if (!wasmFrameCanvas) {
-                wasmFrameCanvas = document.createElement("canvas");
-            }
-            if (wasmFrameCanvas.width !== vw || wasmFrameCanvas.height !== vh) {
-                wasmFrameCanvas.width = vw;
-                wasmFrameCanvas.height = vh;
-                wasmFrameCtx = wasmFrameCanvas.getContext("2d", { willReadFrequently: true });
-            }
-            if (!wasmFrameCtx) {
-                wasmFrameCtx = wasmFrameCanvas.getContext("2d", { willReadFrequently: true });
-            }
-            wasmFrameCtx.drawImage(videoElement, 0, 0, vw, vh);
-            return detectQuadFromCanvas(wasmFrameCanvas);
-        }
-        return { quad: null, confidence: null, source: null };
+        return detectQuadFromSource(videoElement, vw, vh);
     }
     return detectQuadWithDynamsoft(videoElement);
 }
@@ -1991,9 +1848,10 @@ async function scanLoop() {
     isProcessingFrame = true;
     let quad = null;
     try {
+        const perfKey = detectorKey();
         const startedAt = performance.now();
         const detection = await detectCurrentFrame();
-        recordDetectionPerf(detectionEngine, performance.now() - startedAt, detection.confidence, true, detection.source);
+        recordDetectionPerf(perfKey, performance.now() - startedAt, detection.confidence, true, detection.source);
         quad = detection.quad;
 
         if (quad) {
@@ -2034,7 +1892,8 @@ async function scanLoop() {
             clearOverlay();
             resetStabilizer();
         }
-    } catch (_) {
+    } catch (error) {
+        console.warn("[demo] detection failed:", error);
         clearOverlay();
     }
 
@@ -2585,8 +2444,10 @@ function wireEvents() {
 async function bootstrap() {
     loadEnginePreference();
     loadResolutionPreference();
+    loadDebugOverlayPreference();
     bindSettingRanges();
     bindResolutionSelect();
+    bindDebugToggle();
     wireEvents();
     updateEngineUi();
     initOverlay.classList.remove("hidden");

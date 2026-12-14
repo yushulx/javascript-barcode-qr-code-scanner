@@ -124,6 +124,10 @@ export class WasmScanner {
      */
     static withOptions(analysis_size: number, max_output_side: number, min_confidence: number): WasmScanner;
     /**
+     * Name of the active detector ("builtin", "onnx", or "classical").
+     */
+    readonly detector: string;
+    /**
      * `true` when a learned model is loaded.
      */
     readonly hasModel: boolean;
@@ -133,6 +137,13 @@ export class WasmScanner {
  * Forget any presented license (back to unset/dev state).
  */
 export function clearLicense(): void;
+
+/**
+ * Decode the three head tensors and refine the resulting corners against
+ * luminance gradient ridges in the `width x height` RGBA input frame
+ * (matching the native `ModelRefined` hybrid policy).
+ */
+export function decodeAndRefineModelOutputs(seg: Float32Array | number[], heatmap: Float32Array | number[], offset: Float32Array | number[], rgba: Uint8Array | number[], width: number, height: number): Float32Array;
 
 /**
  * Decode the three head tensors into `[x0, y0, .. x3, y3, confidence]`.
@@ -193,6 +204,7 @@ export interface InitOutput {
     readonly __wbg_pageimage_free: (a: number, b: number) => void;
     readonly __wbg_wasmscanner_free: (a: number, b: number) => void;
     readonly clearLicense: () => void;
+    readonly decodeAndRefineModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
     readonly decodeModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly detectresult_confidence: (a: number) => number;
     readonly detectresult_corners: (a: number, b: number) => void;
@@ -208,6 +220,7 @@ export interface InitOutput {
     readonly setLicense: (a: number, b: number) => number;
     readonly threadCount: () => number;
     readonly wasmscanner_detectRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly wasmscanner_detector: (a: number, b: number) => void;
     readonly wasmscanner_hasModel: (a: number) => number;
     readonly wasmscanner_new: () => number;
     readonly wasmscanner_processRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;

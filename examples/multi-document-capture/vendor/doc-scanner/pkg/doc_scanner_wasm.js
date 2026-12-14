@@ -183,6 +183,26 @@ export class WasmScanner {
         return ret === 0 ? undefined : DetectResult.__wrap(ret);
     }
     /**
+     * Name of the active detector ("builtin", "onnx", or "classical").
+     * @returns {string}
+     */
+    get detector() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.wasmscanner_detector(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * `true` when a learned model is loaded.
      * @returns {boolean}
      */
@@ -408,6 +428,51 @@ if (Symbol.dispose) WasmScanner.prototype[Symbol.dispose] = WasmScanner.prototyp
  */
 export function clearLicense() {
     wasm.clearLicense();
+}
+
+/**
+ * Decode the three head tensors and refine the resulting corners against
+ * luminance gradient ridges in the `width x height` RGBA input frame
+ * (matching the native `ModelRefined` hybrid policy).
+ * @param {Float32Array | number[]} seg
+ * @param {Float32Array | number[]} heatmap
+ * @param {Float32Array | number[]} offset
+ * @param {Uint8Array | number[]} rgba
+ * @param {number} width
+ * @param {number} height
+ * @returns {Float32Array}
+ */
+export function decodeAndRefineModelOutputs(seg, heatmap, offset, rgba, width, height) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const val5 = +width;
+        const val6 = +height;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passArrayF32ToWasm0(seg, wasm.__wbindgen_export2);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(heatmap, wasm.__wbindgen_export2);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF32ToWasm0(offset, wasm.__wbindgen_export2);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArray8ToWasm0(rgba, wasm.__wbindgen_export2);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_export(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_export(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.decodeAndRefineModelOutputs(retptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, val5, val6);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var v7 = getArrayF32FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export(r0, r1 * 4, 4);
+        return v7;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
 }
 
 /**

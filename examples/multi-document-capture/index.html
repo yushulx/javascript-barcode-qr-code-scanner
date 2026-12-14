@@ -67,9 +67,9 @@
                     <label>Detection Engine</label>
                     <div class="engine-switch" id="engine-switch" role="group" aria-label="Detection engine">
                         <button type="button" class="engine-option" data-engine="dynamsoft">Dynamsoft DDN</button>
-                        <button type="button" class="engine-option active" data-engine="docscanner">DocScanner ONNX</button>
+                        <button type="button" class="engine-option active" data-engine="docscanner">DocScanner</button>
                     </div>
-                    <p class="setting-hint" id="engine-hint">DocScanner ONNX runs doc_scanner_fp16.onnx via onnxruntime-web (WebGPU, WASM fallback); geometry answers only on a model miss. Detection only; rectification is shared.</p>
+                    <p class="setting-hint" id="engine-hint">Boundary detection only; rectification and normalization are shared by both engines.</p>
                 </div>
                 <div class="setting-item">
                     <label for="auto-toggle">Auto Capture</label>
@@ -92,6 +92,17 @@
                 <div class="setting-item">
                     <label for="stable-frame-count">Stable Frame Count <span id="stable-frame-count-value">3</span></label>
                     <input type="range" id="stable-frame-count" min="1" max="10" step="1" value="3">
+                </div>
+                <div class="setting-item">
+                    <label for="debug-toggle">Debug Overlay</label>
+                    <div class="switch-row">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="debug-toggle">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span class="toggle-label">Show FPS / detector read-out</span>
+                    </div>
+                    <p class="setting-hint">Show the FPS and detector performance read-out on the camera screen.</p>
                 </div>
             </div>
             <div class="settings-footer">
@@ -139,7 +150,7 @@
             <button id="switch-camera-btn" class="icon-button top-right camera-switch hidden" aria-label="Switch camera" title="Switch camera">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
             </button>
-            <button id="engine-hud" class="engine-hud" aria-label="Detection engine and performance; tap to switch">
+            <button id="engine-hud" class="engine-hud hidden" aria-label="Detection engine and performance; tap to switch">
                 <span id="engine-hud-name" class="engine-hud-name">Dynamsoft DDN</span>
                 <span id="engine-hud-metrics" class="engine-hud-metrics">— ms</span>
                 <span id="engine-hud-alt" class="engine-hud-alt"></span>

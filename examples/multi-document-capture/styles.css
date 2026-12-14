@@ -245,7 +245,7 @@ body {
     z-index: 20;
 }
 
-/* Persistent hint when the learned detector cannot run (no WebGPU). */
+/* Persistent hint when a detector cannot run. */
 .engine-notice {
     position: absolute;
     left: 50%;
