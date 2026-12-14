@@ -12,6 +12,7 @@ https://github.com/user-attachments/assets/5a9a9a9d-df9e-4422-886a-eb52105e4b9b
 - **License Activation**: Enter your Dynamsoft license key on the start screen (or use the built-in trial key).
 - **Auto & Manual Capture**: Quad stabilization detects stable document boundaries and auto-captures, or tap to capture manually. Falls back to the raw frame if no document is detected within 500 ms.
 - **Configurable Stabilization**: Adjust IoU threshold, area-delta threshold, stable frame count, and toggle auto-capture via the in-app settings panel.
+- **Camera Switch**: cycle through available video inputs (front/back or multiple webcams) from the button beside Settings. It appears only when the browser exposes more than one camera, and switching resets the temporal filter/stabilizer so corners from the previous camera are never reused.
 - **Gallery Import**: Load images from your device for document detection and normalization (EXIF orientation is preserved).
 - **Multi-Page Scanning**: Capture multiple pages in a single session with a thumbnail preview bar.
 - **Edit Quad**: Drag the four document-boundary corners on the original image, then apply perspective correction. If detection misses the document, the app seeds a default quad so you can place the corners manually.

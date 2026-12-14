@@ -52,10 +52,30 @@
             </div>
             <div class="settings-body">
                 <div class="setting-item">
+                    <label for="resolution-select">Camera Resolution</label>
+                    <select id="resolution-select" class="setting-select">
+                        <option value="auto">Auto (camera default)</option>
+                        <option value="640x480">640 × 480 (SD)</option>
+                        <option value="1280x720">1280 × 720 (HD)</option>
+                        <option value="1920x1080" selected>1920 × 1080 (Full HD)</option>
+                        <option value="2560x1440">2560 × 1440 (QHD)</option>
+                        <option value="3840x2160">3840 × 2160 (4K UHD)</option>
+                    </select>
+                    <p class="setting-hint" id="resolution-hint">Higher resolution gives sharper captures; detection runs on a downscaled copy either way.</p>
+                </div>
+                <div class="setting-item">
+                    <label>Detection Engine</label>
+                    <div class="engine-switch" id="engine-switch" role="group" aria-label="Detection engine">
+                        <button type="button" class="engine-option" data-engine="dynamsoft">Dynamsoft DDN</button>
+                        <button type="button" class="engine-option active" data-engine="docscanner">DocScanner</button>
+                    </div>
+                    <p class="setting-hint" id="engine-hint">Boundary detection only; rectification and normalization are shared by both engines.</p>
+                </div>
+                <div class="setting-item">
                     <label for="auto-toggle">Auto Capture</label>
                     <div class="switch-row">
                         <label class="toggle-switch">
-                            <input type="checkbox" id="auto-toggle" checked>
+                            <input type="checkbox" id="auto-toggle">
                             <span class="toggle-slider"></span>
                         </label>
                         <span class="toggle-label">Capture when quad is stable</span>
@@ -73,9 +93,20 @@
                     <label for="stable-frame-count">Stable Frame Count <span id="stable-frame-count-value">3</span></label>
                     <input type="range" id="stable-frame-count" min="1" max="10" step="1" value="3">
                 </div>
+                <div class="setting-item">
+                    <label for="debug-toggle">Debug Overlay</label>
+                    <div class="switch-row">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="debug-toggle">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span class="toggle-label">Show FPS / detector read-out</span>
+                    </div>
+                    <p class="setting-hint">Show the FPS and detector performance read-out on the camera screen.</p>
+                </div>
             </div>
             <div class="settings-footer">
-                <button id="save-settings-btn" class="action-btn primary">Close</button>
+                <button id="save-settings-btn" class="action-btn primary">Apply</button>
             </div>
         </div>
     </div>
@@ -116,7 +147,16 @@
             </div>
 
             <button id="settings-btn" class="icon-button top-right" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+            <button id="switch-camera-btn" class="icon-button top-right camera-switch hidden" aria-label="Switch camera" title="Switch camera">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </button>
+            <button id="engine-hud" class="engine-hud hidden" aria-label="Detection engine and performance; tap to switch">
+                <span id="engine-hud-name" class="engine-hud-name">Dynamsoft DDN</span>
+                <span id="engine-hud-metrics" class="engine-hud-metrics">— ms</span>
+                <span id="engine-hud-alt" class="engine-hud-alt"></span>
+            </button>
             <div id="auto-indicator" class="auto-indicator hidden">Document auto-captured</div>
+            <div id="engine-notice" class="engine-notice hidden"></div>
 
             <div id="thumbnail-bar" class="thumbnail-bar hidden"></div>
         </div>

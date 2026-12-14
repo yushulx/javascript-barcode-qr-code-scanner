@@ -70,16 +70,28 @@ const overlayCanvas = document.getElementById("camera-overlay");
 const overlayCtx = overlayCanvas.getContext("2d");
 
 const settingsBtn = document.getElementById("settings-btn");
+const switchCameraBtn = document.getElementById("switch-camera-btn");
 const settingsOverlay = document.getElementById("settings-overlay");
 const closeSettingsBtn = document.getElementById("close-settings-btn");
 const saveSettingsBtn = document.getElementById("save-settings-btn");
 const autoToggle = document.getElementById("auto-toggle");
+const debugToggle = document.getElementById("debug-toggle");
 const iouInput = document.getElementById("iou-threshold");
 const areaInput = document.getElementById("area-threshold");
 const stableInput = document.getElementById("stable-frame-count");
 const iouValue = document.getElementById("iou-threshold-value");
 const areaValue = document.getElementById("area-threshold-value");
 const stableValue = document.getElementById("stable-frame-count-value");
+const resolutionSelect = document.getElementById("resolution-select");
+const resolutionHint = document.getElementById("resolution-hint");
+
+const engineSwitch = document.getElementById("engine-switch");
+const engineHint = document.getElementById("engine-hint");
+const engineNotice = document.getElementById("engine-notice");
+const engineHud = document.getElementById("engine-hud");
+const engineHudName = document.getElementById("engine-hud-name");
+const engineHudMetrics = document.getElementById("engine-hud-metrics");
+const engineHudAlt = document.getElementById("engine-hud-alt");
 
 const autoIndicator = document.getElementById("auto-indicator");
 const thumbnailBar = document.getElementById("thumbnail-bar");
@@ -121,6 +133,12 @@ const editApplyBtn = document.getElementById("edit-apply-btn");
 
 let cvr = null;
 let mediaStream = null;
+let videoInputs = [];
+let currentCameraIndex = 0;
+let currentDeviceId = null;
+let currentFacingMode = "environment";
+let switchingCamera = false;
+let overlayResizeBound = false;
 let isScanning = false;
 let isCaptureInProgress = false;
 let scanLoopId = null;
@@ -137,6 +155,55 @@ let latestDetectedQuad = null;
 let lastQuad = null;
 let stableCounter = 0;
 let editState = null;
+
+/* Detection-engine comparison: two user choices.
+ *
+ * "docscanner" (the default) runs the vendored doc-scanner WASM SDK with the
+ * neural model weights compiled directly into the WebAssembly SIMD binary;
+ * "dynamsoft" is Dynamsoft Document Detection. Only boundary detection
+ * switches - rectification and normalization remain Dynamsoft's (with
+ * DocScanner's WASM rectifier as offline/no-license fallback).
+ *
+ * The scanner instance holds temporal filter state, so it is created once and
+ * reused across camera frames; switching engines or scanning a one-off gallery
+ * image resets it. */
+const ENGINES = {
+    DYNAMSOFT: "dynamsoft",
+    DOCSCANNER: "docscanner",
+};
+const ENGINE_ORDER = [ENGINES.DYNAMSOFT, ENGINES.DOCSCANNER];
+// v2: the old key could hold "docscanner-geometry", which no longer exists, and
+// the first-run default is now DocScanner rather than DDN.
+const ENGINE_STORAGE_KEY = "docMultiCapture.detectionEngine.v2";
+
+let detectionEngine = ENGINES.DOCSCANNER;
+let preferredEngine = ENGINES.DOCSCANNER;
+// Offline demo license for the vendored doc-scanner SDK (7-day evaluation
+// window, issued by tools/license_gen.py in the doc-scanner repo). Expired
+// or invalid => the engine locks and this demo falls back to DDN only.
+const DOCSCANNER_LICENSE =
+    "eyJleHAiOjE3OTc1NzMyNDIsImZlYXR1cmVzIjpbXSwiaWF0IjoxNzk2OTY4NDQyLCJsaWNlbnNlZSI6ImphdmFzY3JpcHQtYmFyY29kZS1xci1jb2RlLXNjYW5uZXIgZGVtbyAoNy1kYXkpIiwidiI6MX0.tQBqzsBPThHBNJ8bb-BaE5yay_6bfQWXFIB8NTYdj1Znik8iNWjd9WteKZrqQgY8k6605uLw4xSGsDKgY50SCA";
+let docScannerLicensed = false;
+let docScanner = null;
+let docScannerReady = false;
+let wasmFrameCanvas = null;
+let wasmFrameCtx = null;
+let ddnReady = false;
+
+const DOCSCANNER_MAX_SIDE = 640;
+const DOCSCANNER_MIN_CONFIDENCE = 0.5;
+
+/* Last measurement per detector, so switching does not erase the comparison.
+ * Keys are "dynamsoft" and "docscanner". detectMs and intervalMs are exponential
+ * moving averages; the interval is the completed-frame period, which is what
+ * the FPS figure derives from. `source` records which detector answered
+ * ("builtin", "classical", or "ddn"). */
+const perfByDetector = Object.fromEntries(
+    ["dynamsoft", "docscanner"].map((key) => [
+        key,
+        { detectMs: 0, intervalMs: 0, confidence: NaN, lastDoneTs: 0, lastUsedTs: 0, source: null },
+    ]),
+);
 
 const quadStabilizer = {
     enabled: true,
@@ -1045,43 +1112,260 @@ function toggleSaveMenu() {
     saveMenu.style.top = `${rect.bottom + 6}px`;
 }
 
-async function initCamera() {
-    const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-            facingMode: { ideal: "environment" },
-        },
-        audio: false,
-    });
+// Camera resolution presets. "auto" sends no size constraints (the browser
+// picks its default mode); the rest are *ideal* targets so an unsupported
+// size falls back to the closest mode the camera offers instead of failing.
+// The default preserves the historical behaviour (ideal 1920x1080).
+const RESOLUTION_STORAGE_KEY = "docMultiCapture.cameraResolution.v2";
+const RESOLUTION_PRESETS = {
+    "640x480": [640, 480],
+    "1280x720": [1280, 720],
+    "1920x1080": [1920, 1080],
+    "2560x1440": [2560, 1440],
+    "3840x2160": [3840, 2160],
+};
+let cameraResolution = "1920x1080";
 
+function loadResolutionPreference() {
+    try {
+        const saved = localStorage.getItem(RESOLUTION_STORAGE_KEY);
+        if (saved === "auto" || RESOLUTION_PRESETS[saved]) {
+            cameraResolution = saved;
+        }
+    } catch (_) {
+        /* storage can be blocked (privacy mode); the default stands */
+    }
+    if (resolutionSelect) resolutionSelect.value = cameraResolution;
+}
+
+function saveResolutionPreference() {
+    try {
+        localStorage.setItem(RESOLUTION_STORAGE_KEY, cameraResolution);
+    } catch (_) {
+        /* see loadResolutionPreference */
+    }
+}
+
+function resolutionConstraint() {
+    const size = RESOLUTION_PRESETS[cameraResolution];
+    if (!size) return {};
+    return { width: { ideal: size[0] }, height: { ideal: size[1] } };
+}
+
+function actualStreamResolution() {
+    const track = mediaStream && mediaStream.getVideoTracks()[0];
+    const settings = track ? track.getSettings() : {};
+    return settings.width && settings.height ? `${settings.width} × ${settings.height}` : null;
+}
+
+function syncResolutionHint() {
+    if (!resolutionHint) return;
+    const actual = actualStreamResolution();
+    resolutionHint.textContent =
+        (actual ? `Current stream: ${actual}. ` : "") +
+        "Higher resolution gives sharper captures; detection runs on a downscaled copy either way.";
+}
+
+async function applyResolutionChange() {
+    const track = mediaStream && mediaStream.getVideoTracks()[0];
+    if (!track) {
+        syncResolutionHint();
+        return;
+    }
+    try {
+        if (cameraResolution === "auto") {
+            // No size constraint to apply in place — restart the camera so
+            // the browser picks its own default mode.
+            throw new Error("auto preset requires a camera restart");
+        }
+        await track.applyConstraints(resolutionConstraint());
+        syncResolutionHint();
+        showToast(`Resolution: ${actualStreamResolution() || cameraResolution.replace("x", " × ")}`);
+    } catch (error) {
+        // applyConstraints cannot change size on some browsers/devices;
+        // restart the same camera through getUserMedia instead.
+        console.warn("[demo] in-place resolution change failed; restarting camera:", error);
+        try {
+            await initCamera(currentDeviceId, null);
+        } catch (_) {
+            await initCamera(null, currentFacingMode);
+        }
+        syncResolutionHint();
+        showToast(`Resolution: ${actualStreamResolution() || cameraResolution}`);
+    }
+}
+
+function bindResolutionSelect() {
+    if (!resolutionSelect) return;
+    resolutionSelect.addEventListener("change", async () => {
+        cameraResolution = resolutionSelect.value;
+        saveResolutionPreference();
+        await applyResolutionChange();
+    });
+}
+
+const DEBUG_OVERLAY_STORAGE_KEY = "docMultiCapture.debugOverlay.v1";
+let debugOverlayVisible = false;
+
+function updateDebugOverlayVisibility() {
+    if (engineHud) {
+        engineHud.classList.toggle("hidden", !debugOverlayVisible);
+    }
+}
+
+function loadDebugOverlayPreference() {
+    debugOverlayVisible = false;
+    try {
+        debugOverlayVisible = localStorage.getItem(DEBUG_OVERLAY_STORAGE_KEY) === "1";
+    } catch (_) {
+        /* storage can be blocked (privacy mode); default stays off */
+    }
+    if (debugToggle) debugToggle.checked = debugOverlayVisible;
+    updateDebugOverlayVisibility();
+}
+
+function saveDebugOverlayPreference() {
+    try {
+        localStorage.setItem(DEBUG_OVERLAY_STORAGE_KEY, debugOverlayVisible ? "1" : "0");
+    } catch (_) {
+        /* see loadDebugOverlayPreference */
+    }
+}
+
+function bindDebugToggle() {
+    if (!debugToggle) return;
+    debugToggle.addEventListener("change", () => {
+        debugOverlayVisible = debugToggle.checked;
+        saveDebugOverlayPreference();
+        updateDebugOverlayVisibility();
+    });
+}
+
+async function refreshCameraList() {
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoInputs = devices.filter((device) => device.kind === "videoinput");
+        const track = mediaStream && mediaStream.getVideoTracks()[0];
+        const settings = track ? track.getSettings() : {};
+        if (settings.deviceId) currentDeviceId = settings.deviceId;
+        const index = videoInputs.findIndex((device) => device.deviceId === currentDeviceId);
+        if (index >= 0) currentCameraIndex = index;
+        switchCameraBtn.classList.toggle("hidden", videoInputs.length < 2);
+    } catch (error) {
+        console.warn("[demo] could not enumerate cameras:", error);
+        switchCameraBtn.classList.add("hidden");
+    }
+}
+
+function resetActivePerf() {
+    const perf = perfByDetector[detectorKey()];
+    if (perf) {
+        perf.detectMs = 0;
+        perf.intervalMs = 0;
+        perf.confidence = NaN;
+        perf.lastDoneTs = 0;
+        perf.source = null;
+    }
+    renderPerfHud();
+}
+
+async function initCamera(deviceId = null, facingMode = null) {
+    const video = { ...resolutionConstraint() };
+    if (deviceId) {
+        video.deviceId = { exact: deviceId };
+    } else {
+        video.facingMode = { ideal: facingMode || currentFacingMode };
+    }
+
+    if (mediaStream) {
+        for (const track of mediaStream.getTracks()) track.stop();
+        mediaStream = null;
+    }
+
+    const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     mediaStream = stream;
     videoElement.srcObject = stream;
 
-    await new Promise((resolve) => {
-        videoElement.onloadedmetadata = () => {
-            videoElement.play();
-            resolve();
+    await new Promise((resolve, reject) => {
+        const onMetadata = () => {
+            videoElement.removeEventListener("loadedmetadata", onMetadata);
+            videoElement.play().then(resolve).catch(reject);
         };
+        videoElement.addEventListener("loadedmetadata", onMetadata, { once: true });
+        // A stream that is already decoded does not fire loadedmetadata again.
+        if (videoElement.readyState >= 1) onMetadata();
     });
 
+    if (!overlayResizeBound) {
+        window.addEventListener("resize", resizeOverlay);
+        overlayResizeBound = true;
+    }
     resizeOverlay();
-    window.addEventListener("resize", resizeOverlay);
+    clearOverlay();
+    resetStabilizer();
+    if (docScanner) docScanner.reset();
+    resetActivePerf();
+    await refreshCameraList();
+    syncResolutionHint();
 }
 
-async function initSDK(licenseKey) {
-    updateInitStatus("Activating license...");
+async function switchCamera() {
+    if (switchingCamera || videoInputs.length < 2) return;
+    switchingCamera = true;
+    switchCameraBtn.disabled = true;
+    const previousDeviceId = currentDeviceId;
+    const previousFacing = currentFacingMode;
+    try {
+        const nextIndex = (currentCameraIndex + 1) % videoInputs.length;
+        const next = videoInputs[nextIndex];
+        currentCameraIndex = nextIndex;
+        currentDeviceId = next.deviceId || null;
+        try {
+            await initCamera(currentDeviceId, null);
+        } catch (error) {
+            // Some mobile browsers reject an exact device switch even after
+            // permission; toggling the facing mode is the fallback that works.
+            console.warn("[demo] deviceId switch failed; trying facingMode:", error);
+            currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+            await initCamera(null, currentFacingMode);
+        }
+        const label = (next.label || "").toLowerCase();
+        if (label.includes("front") || label.includes("user") || label.includes("face")) {
+            currentFacingMode = "user";
+        } else if (label.includes("back") || label.includes("rear") || label.includes("environment")) {
+            currentFacingMode = "environment";
+        }
+        showToast(`Camera: ${next.label || `Camera ${nextIndex + 1}`}`);
+    } catch (error) {
+        console.warn("[demo] camera switch failed:", error);
+        // Restore the previous camera so the preview does not go dark.
+        try {
+            if (previousDeviceId) {
+                await initCamera(previousDeviceId, null);
+            } else {
+                await initCamera(null, previousFacing);
+            }
+        } catch (_) {
+            /* nothing left to try */
+        }
+        showToast("Could not switch camera.");
+    } finally {
+        switchingCamera = false;
+        switchCameraBtn.disabled = false;
+    }
+}
+
+async function initDynamsoft(licenseKey) {
+    updateInitStatus("Activating Dynamsoft license…");
     await Dynamsoft.License.LicenseManager.initLicense(licenseKey, true);
 
-    updateInitStatus("Loading modules...");
+    updateInitStatus("Loading Dynamsoft DDN…");
     await Dynamsoft.Core.CoreModule.loadWasm(["DDN"]);
 
-    updateInitStatus("Initializing scanner...");
+    updateInitStatus("Initializing Dynamsoft DDN…");
     cvr = await Dynamsoft.CVR.CaptureVisionRouter.createInstance();
     await cvr.initSettings(TEMPLATE_PATH);
-
-    updateInitStatus("Opening camera...");
-    await initCamera();
+    ddnReady = true;
 }
 
 async function captureCurrentFrameCanvas() {
@@ -1094,25 +1378,63 @@ async function captureCurrentFrameCanvas() {
 }
 
 async function normalizeDocument(frameCanvas, points) {
-    try {
-        const settings = await cvr.getSimplifiedSettings(NORMALIZE_TEMPLATE);
-        settings.roi.points = points;
-        settings.roiMeasuredInPercentage = 0;
-        await cvr.updateSettings(NORMALIZE_TEMPLATE, settings);
+    if (cvr) {
+        try {
+            const settings = await cvr.getSimplifiedSettings(NORMALIZE_TEMPLATE);
+            settings.roi.points = points;
+            settings.roiMeasuredInPercentage = 0;
+            await cvr.updateSettings(NORMALIZE_TEMPLATE, settings);
 
-        // Single-frame capture on a cold engine is the slowest step in this
-        // demo, and it used to run with no feedback at all. The shared pill
-        // appears before the call and clears when it settles.
-        const normalizedResult = await feedback.run("Normalizing document…", () =>
-            cvr.capture(frameCanvas, NORMALIZE_TEMPLATE)
-        );
-        for (const item of normalizedResult.items || []) {
-            if (item.toCanvas && typeof item.toCanvas === "function") {
-                return item.toCanvas();
+            // Single-frame capture on a cold engine is the slowest step in this
+            // demo, and it used to run with no feedback at all. The shared pill
+            // appears before the call and clears when it settles.
+            const normalizedResult = await feedback.run("Normalizing document…", () =>
+                cvr.capture(frameCanvas, NORMALIZE_TEMPLATE)
+            );
+            for (const item of normalizedResult.items || []) {
+                if (item.toCanvas && typeof item.toCanvas === "function") {
+                    return item.toCanvas();
+                }
             }
+        } catch (_) {
+            /* fall through to the local rectifier */
         }
+    }
+    return normalizeWithDocScanner(frameCanvas, points);
+}
+
+/** Rectify with the local WASM engine. The DocScanner path has to keep working
+ *  when Dynamsoft is unavailable (expired license, offline CDN). */
+function normalizeWithDocScanner(frameCanvas, points) {
+    if (!docScanner || !docScannerReady || !Array.isArray(points) || points.length !== 4) {
         return null;
-    } catch (_) {
+    }
+    try {
+        const width = frameCanvas.width;
+        const height = frameCanvas.height;
+        const image = frameCanvas.getContext("2d").getImageData(0, 0, width, height);
+        const rgba = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength);
+        const corners = [];
+        for (const point of points) {
+            corners.push(point.x / width, point.y / height);
+        }
+        const page = docScanner.processRgbaPage(rgba, width, height, corners, 1);
+        if (!page) return null;
+        try {
+            const out = document.createElement("canvas");
+            out.width = page.width;
+            out.height = page.height;
+            const data = new Uint8ClampedArray(page.data);
+            out.getContext("2d").putImageData(new ImageData(data, page.width, page.height), 0, 0);
+            console.info(
+                `[demo] rectified with DocScanner (Dynamsoft unavailable): ${page.width}x${page.height}`
+            );
+            return out;
+        } finally {
+            if (typeof page.free === "function") page.free();
+        }
+    } catch (error) {
+        console.warn("[demo] DocScanner rectification failed:", error);
         return null;
     }
 }
@@ -1164,16 +1486,30 @@ async function processGalleryFile(file) {
     baseCanvas.getContext("2d").drawImage(bitmap, 0, 0);
 
     try {
-        const detectResult = await feedback.run("Detecting document boundary…", () =>
-            cvr.capture(baseCanvas, DETECT_TEMPLATE)
-        );
-        let quad = null;
-        for (const item of detectResult.items || []) {
-            if (item.location && item.location.points && item.location.points.length === 4) {
-                quad = item.location.points;
-                break;
+        const startedAt = performance.now();
+        const perfKey = detectorKey();
+        let detection;
+        if (detectionEngine === ENGINES.DOCSCANNER && docScannerReady) {
+            docScanner.reset();
+            try {
+                detection = detectQuadFromCanvas(baseCanvas);
+            } finally {
+                docScanner.reset();
             }
+        } else {
+            detection = await feedback.run("Detecting document boundary…", () =>
+                detectQuadWithDynamsoft(baseCanvas)
+            );
         }
+        const elapsed = performance.now() - startedAt;
+        // One-shot: record the latency and confidence, but not a frame interval -
+        // it would be measured across however long the user waited to import.
+        recordDetectionPerf(perfKey, elapsed, detection.confidence, false, detection.source);
+        console.info(
+            `[demo] ${perfKey} gallery detect: ${elapsed.toFixed(1)} ms ` +
+            `(${detection.source || "?"}${Number.isFinite(detection.confidence) ? `, ${Math.round(detection.confidence * 100)}%` : ""})`
+        );
+        const quad = detection.quad;
 
         if (quad) {
             const normalized = await normalizeDocument(baseCanvas, quad);
@@ -1195,6 +1531,312 @@ async function processGalleryFile(file) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Detection engine: Dynamsoft DDN vs the compiled doc-scanner WASM SDK
+// ---------------------------------------------------------------------------
+
+function loadEnginePreference() {
+    preferredEngine = ENGINES.DOCSCANNER;
+    try {
+        const saved = localStorage.getItem(ENGINE_STORAGE_KEY);
+        if (saved === ENGINES.DYNAMSOFT || saved === ENGINES.DOCSCANNER) {
+            preferredEngine = saved;
+        }
+    } catch (_) {
+        /* storage can be blocked (privacy mode); the in-memory default stands */
+    }
+}
+
+function saveEnginePreference() {
+    try {
+        localStorage.setItem(ENGINE_STORAGE_KEY, detectionEngine);
+    } catch (_) {
+        /* see loadEnginePreference */
+    }
+}
+
+/** Perf bucket for whatever answers a detection right now. */
+function detectorKey() {
+    return detectionEngine === ENGINES.DOCSCANNER ? "docscanner" : "dynamsoft";
+}
+
+function formatPerf(p) {
+    if (!p || !p.detectMs) return "— ms";
+    const fps = p.intervalMs > 0 ? 1000 / p.intervalMs : 0;
+    const confidence = Number.isFinite(p.confidence)
+        ? ` · ${Math.round(p.confidence * 100)}%`
+        : "";
+    return `${p.detectMs.toFixed(1)} ms${fps ? ` · ${fps.toFixed(0)} fps` : ""}${confidence}`;
+}
+
+function engineName(engine) {
+    return engine === ENGINES.DOCSCANNER ? "DocScanner" : "Dynamsoft DDN";
+}
+
+function detectorShort(key) {
+    return key === "dynamsoft" ? "DDN" : "SDK";
+}
+
+function renderPerfHud() {
+    const key = detectorKey();
+    engineHudName.textContent = engineName(detectionEngine);
+    engineHudMetrics.textContent = formatPerf(perfByDetector[key]);
+    // Compare against whichever other detector ran most recently, so the alt
+    // line follows an A/B across engines.
+    let otherKey = null;
+    for (const candidate of Object.keys(perfByDetector)) {
+        const other = perfByDetector[candidate];
+        if (candidate === key || !other.detectMs) continue;
+        if (!otherKey || other.lastUsedTs > perfByDetector[otherKey].lastUsedTs) {
+            otherKey = candidate;
+        }
+    }
+    engineHudAlt.textContent = otherKey
+        ? `${detectorShort(otherKey)} last: ${formatPerf(perfByDetector[otherKey])}`
+        : "";
+}
+
+function updateEngineUi() {
+    engineSwitch.querySelectorAll(".engine-option").forEach((btn) => {
+        const engine = btn.dataset.engine;
+        btn.classList.toggle("active", engine === detectionEngine);
+        btn.disabled = engine === ENGINES.DYNAMSOFT ? !ddnReady : !docScannerReady;
+    });
+
+    if (!ddnReady && !docScannerReady) {
+        engineHint.textContent = "Neither Dynamsoft DDN nor DocScanner is available.";
+    } else if (!ddnReady) {
+        engineHint.textContent =
+            "Dynamsoft DDN is unavailable (license or network); DocScanner is the only detector.";
+    } else if (!docScannerReady) {
+        engineHint.textContent = "DocScanner is unavailable on this browser; Dynamsoft DDN only.";
+    } else {
+        engineHint.textContent =
+            "Boundary detection only; rectification and normalization are shared by both engines.";
+    }
+
+    const notices = [];
+    if (detectionEngine === ENGINES.DOCSCANNER && !ddnReady) {
+        notices.push("Dynamsoft DDN is unavailable — DocScanner is active.");
+    }
+    if (notices.length) {
+        engineNotice.textContent = notices.join(" ");
+        engineNotice.classList.remove("hidden");
+    } else {
+        engineNotice.classList.add("hidden");
+    }
+    renderPerfHud();
+}
+
+async function loadDocScannerEngine() {
+    try {
+        const url = new URL("vendor/doc-scanner/pkg/doc_scanner_wasm.js", document.baseURI).href;
+        const mod = await import(url);
+        await mod.default();
+        // Present the embedded demo license before creating WasmScanner: the
+        // embedded model checks license permission at construction time.
+        docScannerLicensed = mod.setLicense(DOCSCANNER_LICENSE);
+        console.info(
+            `[demo] DocScanner license: ${mod.licenseStatus()} ` +
+            `(accepted=${docScannerLicensed})`
+        );
+        if (!docScannerLicensed) {
+            throw new Error(`DocScanner license ${mod.licenseStatus()} — demo build expired or invalid`);
+        }
+        docScanner = mod.WasmScanner.withOptions(DOCSCANNER_MAX_SIDE, 2400, DOCSCANNER_MIN_CONFIDENCE);
+        docScannerReady = true;
+        console.info(
+            `[demo] DocScanner WASM ready: engine ${mod.engineVersion()}, ` +
+            `detector ${docScanner.detector} (model=${docScanner.hasModel}), ` +
+            `${mod.threadCount()} thread(s)`
+        );
+    } catch (error) {
+        docScannerReady = false;
+        console.warn("[demo] DocScanner WASM unavailable:", error);
+    }
+    applyPreferredEngine();
+}
+
+function isEngineAvailable(engine) {
+    if (engine === ENGINES.DOCSCANNER) return docScannerReady;
+    return ddnReady;
+}
+
+function applyPreferredEngine() {
+    if (isEngineAvailable(preferredEngine)) {
+        detectionEngine = preferredEngine;
+    } else if (isEngineAvailable(ENGINES.DOCSCANNER)) {
+        detectionEngine = ENGINES.DOCSCANNER;
+    } else {
+        detectionEngine = ENGINES.DYNAMSOFT;
+    }
+    updateEngineUi();
+}
+
+function setDetectionEngine(engine, { persist = true } = {}) {
+    if (engine === detectionEngine) return;
+    if (!isEngineAvailable(engine)) {
+        showToast(`${engineName(engine)} is not available.`);
+        return;
+    }
+    detectionEngine = engine;
+    preferredEngine = engine;
+    if (persist) saveEnginePreference();
+    // Temporal state belongs to one engine; never inherit it across a switch.
+    resetStabilizer();
+    clearOverlay();
+    if (docScanner) docScanner.reset();
+    const p = perfByDetector[detectorKey()];
+    if (p) {
+        p.lastDoneTs = 0;
+        p.intervalMs = 0;
+        p.source = null;
+    }
+    updateEngineUi();
+    showToast(`Detector: ${engineName(engine)}`);
+}
+
+function recordDetectionPerf(key, ms, confidence, trackInterval = true, source = null) {
+    const p = perfByDetector[key];
+    if (!p) return;
+    const alpha = 0.2;
+    const now = performance.now();
+    p.detectMs = p.detectMs ? p.detectMs + alpha * (ms - p.detectMs) : ms;
+    p.confidence = Number.isFinite(confidence) ? confidence : NaN;
+    p.source = source;
+    p.lastUsedTs = now;
+    if (trackInterval) {
+        if (p.lastDoneTs) {
+            const interval = now - p.lastDoneTs;
+            if (interval > 0 && interval < 5000) {
+                p.intervalMs = p.intervalMs ? p.intervalMs + alpha * (interval - p.intervalMs) : interval;
+            }
+        }
+        p.lastDoneTs = now;
+    }
+    renderPerfHud();
+}
+
+function normalizedToPixels(corners, width, height) {
+    const points = [];
+    for (let i = 0; i < 4; i += 1) {
+        points.push({ x: corners[i * 2] * width, y: corners[i * 2 + 1] * height });
+    }
+    return points;
+}
+
+function quadAreaFraction(points, width, height) {
+    let doubled = 0;
+    for (let i = 0; i < 4; i += 1) {
+        const a = points[i];
+        const b = points[(i + 1) % 4];
+        doubled += a.x * b.y - b.x * a.y;
+    }
+    return (Math.abs(doubled) * 0.5) / Math.max(1, width * height);
+}
+
+/** Reject geometry-only results that cannot be a page: slivers, near-full-frame
+ *  false positives, or a quad with a collapsed side. When the embedded model is
+ *  active, the model's mask coverage gate owns its result. */
+function isPlausibleQuad(points, width, height) {
+    const area = quadAreaFraction(points, width, height);
+    if (area < 0.015 || area > 0.88) return false;
+    let minSide = Infinity;
+    for (let i = 0; i < 4; i += 1) {
+        const a = points[i];
+        const b = points[(i + 1) % 4];
+        minSide = Math.min(minSide, Math.hypot(b.x - a.x, b.y - a.y));
+    }
+    return minSide >= Math.min(width, height) * 0.06;
+}
+
+/** Run the WASM DocScanner engine on a video or canvas source, downscaling to
+ *  DOCSCANNER_MAX_SIDE (preserving aspect ratio) before reading RGBA into WASM.
+ *  Corners come back normalized, so they are scaled to (srcW, srcH) here. */
+function detectQuadFromSource(source, srcW, srcH) {
+    if (!docScannerReady || !docScanner || !srcW || !srcH) {
+        return { quad: null, confidence: null, source: null };
+    }
+    const scale = Math.min(1, DOCSCANNER_MAX_SIDE / Math.max(srcW, srcH));
+    const cw = Math.max(16, Math.round(srcW * scale));
+    const ch = Math.max(16, Math.round(srcH * scale));
+    if (!wasmFrameCanvas) {
+        wasmFrameCanvas = document.createElement("canvas");
+    }
+    if (wasmFrameCanvas.width !== cw || wasmFrameCanvas.height !== ch) {
+        wasmFrameCanvas.width = cw;
+        wasmFrameCanvas.height = ch;
+        wasmFrameCtx = wasmFrameCanvas.getContext("2d", { willReadFrequently: true });
+    }
+    if (!wasmFrameCtx) {
+        wasmFrameCtx = wasmFrameCanvas.getContext("2d", { willReadFrequently: true });
+    }
+    wasmFrameCtx.drawImage(source, 0, 0, cw, ch);
+    const image = wasmFrameCtx.getImageData(0, 0, cw, ch);
+    // A view, not a copy: wasm-bindgen reads the bytes straight out of this buffer.
+    const rgba = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength);
+    const detector = docScanner.detector;
+    const det = docScanner.detectRgba(rgba, cw, ch, 0, performance.now());
+    if (!det) return { quad: null, confidence: null, source: detector };
+    try {
+        // Read the getters once (each copies out of wasm memory), then free: this
+        // runs per frame, and leaving every result to the GC grows the heap.
+        const quad = normalizedToPixels(det.corners, srcW, srcH);
+        const valid = docScanner.hasModel || isPlausibleQuad(quad, srcW, srcH);
+        return {
+            quad: valid ? quad : null,
+            confidence: det.confidence,
+            source: detector,
+        };
+    } finally {
+        det.free();
+    }
+}
+
+function detectQuadFromCanvas(canvas) {
+    return detectQuadFromSource(canvas, canvas.width, canvas.height);
+}
+
+async function detectQuadWithDynamsoft(source) {
+    if (!cvr) return { quad: null, confidence: null, source: "ddn" };
+    try {
+        const result = await cvr.capture(source, DETECT_TEMPLATE);
+        for (const item of result.items || []) {
+            if (item.location && item.location.points && item.location.points.length === 4) {
+                // DDN reports confidence on a 0-100 scale; the SDK uses 0-1.
+                let confidence = null;
+                if (typeof item.confidence === "number" && Number.isFinite(item.confidence)) {
+                    confidence = item.confidence > 1 ? item.confidence / 100 : item.confidence;
+                }
+                return { quad: item.location.points, confidence, source: "ddn" };
+            }
+        }
+    } catch (error) {
+        if (ddnReady) {
+            // A license that expires mid-session surfaces here, not at startup.
+            ddnReady = false;
+            console.warn("[demo] Dynamsoft DDN failed at runtime; switching to DocScanner:", error);
+            applyPreferredEngine();
+        }
+    }
+    return { quad: null, confidence: null, source: "ddn" };
+}
+
+/** One detection on the live video, through whichever engine is selected.
+ *  Both paths pay for their own frame grab, so the caller's timer means the
+ *  same thing in both modes. */
+async function detectCurrentFrame() {
+    if (detectionEngine === ENGINES.DOCSCANNER) {
+        const vw = videoElement.videoWidth;
+        const vh = videoElement.videoHeight;
+        if (!vw || !vh || !docScannerReady) {
+            return { quad: null, confidence: null, source: null };
+        }
+        return detectQuadFromSource(videoElement, vw, vh);
+    }
+    return detectQuadWithDynamsoft(videoElement);
+}
+
 async function scanLoop() {
     if (!isScanning) return;
 
@@ -1204,16 +1846,13 @@ async function scanLoop() {
     }
 
     isProcessingFrame = true;
+    let quad = null;
     try {
-        const result = await cvr.capture(videoElement, DETECT_TEMPLATE);
-        let quad = null;
-
-        for (const item of result.items || []) {
-            if (item.location && item.location.points && item.location.points.length === 4) {
-                quad = item.location.points;
-                break;
-            }
-        }
+        const perfKey = detectorKey();
+        const startedAt = performance.now();
+        const detection = await detectCurrentFrame();
+        recordDetectionPerf(perfKey, performance.now() - startedAt, detection.confidence, true, detection.source);
+        quad = detection.quad;
 
         if (quad) {
             latestDetectedQuad = quad;
@@ -1253,7 +1892,8 @@ async function scanLoop() {
             clearOverlay();
             resetStabilizer();
         }
-    } catch (_) {
+    } catch (error) {
+        console.warn("[demo] detection failed:", error);
         clearOverlay();
     }
 
@@ -1656,6 +2296,23 @@ function wireEvents() {
     pointerTap(closeSettingsBtn, closeSettings);
     pointerTap(saveSettingsBtn, closeSettings);
 
+    pointerTap(switchCameraBtn, switchCamera);
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener("devicechange", refreshCameraList);
+    }
+
+    // Detection engine: the settings control picks directly; the HUD toggles
+    // between the two, which is the fast way to A/B the same scene.
+    engineSwitch.querySelectorAll(".engine-option").forEach((btn) => {
+        pointerTap(btn, () => setDetectionEngine(btn.dataset.engine));
+    });
+    pointerTap(engineHud, () => {
+        const available = ENGINE_ORDER.filter(isEngineAvailable);
+        if (available.length < 2) return;
+        const index = available.indexOf(detectionEngine);
+        setDetectionEngine(available[(index + 1) % available.length]);
+    });
+
     pointerTap(captureBtn, async () => {
         if (coolDown) return;
         manualCapturePending = true;
@@ -1785,30 +2442,54 @@ function wireEvents() {
 }
 
 async function bootstrap() {
+    loadEnginePreference();
+    loadResolutionPreference();
+    loadDebugOverlayPreference();
     bindSettingRanges();
+    bindResolutionSelect();
+    bindDebugToggle();
     wireEvents();
+    updateEngineUi();
+    initOverlay.classList.remove("hidden");
+    updateInitStatus("Loading DocScanner engine…");
+    await loadDocScannerEngine();
 
-    // No license screen: the scanner starts directly with the domain-bound key.
-    const startScanner = async () => {
-        initOverlay.classList.remove("hidden");
-        const startedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+    const startedAt = (window.performance && performance.now) ? performance.now() : Date.now();
 
-        try {
-            await initSDK(resolveLicenseKey());
-            analytics.ready(((window.performance && performance.now) ? performance.now() : Date.now()) - startedAt);
-            initOverlay.classList.add("hidden");
-            showScannerScreen();
-            startScanning();
-        } catch (error) {
-            console.error(error);
-            analytics.error("init_failed", error?.message || "unknown");
-            updateInitStatus(`Initialization failed: ${error?.message || "Unknown error"}`);
-            initOverlay.classList.add("hidden");
-            showToast("Failed to start the scanner. Please refresh and try again.", 5000);
-        }
-    };
+    // The camera is independent of Dynamsoft: DocScanner only needs it, so a
+    // license or network failure must not stop the scanner from starting.
+    try {
+        updateInitStatus("Opening camera…");
+        await initCamera();
+    } catch (error) {
+        console.error(error);
+        analytics.error("camera_failed", error?.message || "unknown");
+        updateInitStatus(`Camera failed: ${error?.message || "Unknown error"}`);
+        initOverlay.classList.add("hidden");
+        showToast("Failed to open the camera. Please refresh and try again.", 5000);
+        return;
+    }
 
-    await startScanner();
+    // Dynamsoft DDN is optional. An expired license or an unreachable CDN keeps
+    // DocScanner active; the UI disables the DDN option and says why.
+    try {
+        await initDynamsoft(resolveLicenseKey());
+    } catch (error) {
+        cvr = null;
+        ddnReady = false;
+        console.warn("[demo] Dynamsoft DDN unavailable; DocScanner remains active:", error);
+        updateInitStatus("Dynamsoft DDN unavailable; starting DocScanner…");
+    }
+    updateEngineUi();
+    applyPreferredEngine();
+
+    if (!docScannerReady && !ddnReady) {
+        showToast("No detection engine is available.", 5000);
+    }
+    analytics.ready(((window.performance && performance.now) ? performance.now() : Date.now()) - startedAt);
+    initOverlay.classList.add("hidden");
+    showScannerScreen();
+    startScanning();
 }
 
 bootstrap();
