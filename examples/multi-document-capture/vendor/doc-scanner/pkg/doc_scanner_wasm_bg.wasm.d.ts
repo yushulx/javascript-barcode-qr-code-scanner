@@ -1,9 +1,15 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_builtingraph_free: (a: number, b: number) => void;
 export const __wbg_detectresult_free: (a: number, b: number) => void;
 export const __wbg_pageimage_free: (a: number, b: number) => void;
 export const __wbg_wasmscanner_free: (a: number, b: number) => void;
+export const builtingraph_gridSize: (a: number) => number;
+export const builtingraph_layerBias: (a: number, b: number, c: number) => void;
+export const builtingraph_layerCount: (a: number) => number;
+export const builtingraph_layerMeta: (a: number, b: number, c: number) => void;
+export const builtingraph_layerWeights: (a: number, b: number, c: number) => void;
 export const clearLicense: () => void;
 export const decodeAndRefineModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
 export const decodeModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
@@ -14,6 +20,7 @@ export const detectresult_motion: (a: number) => number;
 export const detectresult_stabilityProgress: (a: number) => number;
 export const engineVersion: (a: number) => void;
 export const licenseStatus: (a: number) => void;
+export const loadBuiltinGraph: () => number;
 export const modelInput: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
 export const pageimage_data: (a: number, b: number) => void;
 export const pageimage_height: (a: number) => number;
@@ -31,6 +38,7 @@ export const wasmscanner_processRgbaSized: (a: number, b: number, c: number, d: 
 export const wasmscanner_reset: (a: number) => void;
 export const wasmscanner_scanRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
 export const wasmscanner_scanRgbaPage: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
+export const wasmscanner_setClassicalFallback: (a: number, b: number) => void;
 export const wasmscanner_withOptions: (a: number, b: number, c: number) => number;
 export const __wbindgen_export: (a: number, b: number, c: number) => void;
 export const __wbindgen_export2: (a: number, b: number) => number;

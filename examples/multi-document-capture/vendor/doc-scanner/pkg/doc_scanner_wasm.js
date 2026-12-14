@@ -1,6 +1,101 @@
 /* @ts-self-types="./doc_scanner_wasm.d.ts" */
 
 /**
+ * Read-only view of the embedded BN-folded neural network weights, used by
+ * the browser WebGPU backend to upload layer parameters once into GPU buffers
+ * without shipping plaintext `.onnx` model files.
+ */
+export class BuiltinGraph {
+    static __wrap(ptr) {
+        const obj = Object.create(BuiltinGraph.prototype);
+        obj.__wbg_ptr = ptr;
+        BuiltinGraphFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        BuiltinGraphFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_builtingraph_free(ptr, 0);
+    }
+    /**
+     * Output grid side length (`96`).
+     * @returns {number}
+     */
+    get gridSize() {
+        const ret = wasm.builtingraph_gridSize(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Bias vector (`cout` floats) for layer `index`.
+     * @param {number} index
+     * @returns {Float32Array}
+     */
+    layerBias(index) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.builtingraph_layerBias(retptr, this.__wbg_ptr, index);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Number of layers in the graph (`39`).
+     * @returns {number}
+     */
+    get layerCount() {
+        const ret = wasm.builtingraph_layerCount(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Layer metadata `[cin, cout, k, stride, groups, relu6]` for layer `index`.
+     * @param {number} index
+     * @returns {Uint32Array}
+     */
+    layerMeta(index) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.builtingraph_layerMeta(retptr, this.__wbg_ptr, index);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Convolution weights for layer `index` in `(kh, kw, cin_per_group, cout)` order.
+     * @param {number} index
+     * @returns {Float32Array}
+     */
+    layerWeights(index) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.builtingraph_layerWeights(retptr, this.__wbg_ptr, index);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+}
+if (Symbol.dispose) BuiltinGraph.prototype[Symbol.dispose] = BuiltinGraph.prototype.free;
+
+/**
  * Detection result for one frame.
  */
 export class DetectResult {
@@ -407,6 +502,14 @@ export class WasmScanner {
         }
     }
     /**
+     * Enable or disable the classical geometry fallback when the neural model
+     * returns no document. Disabling this keeps live previews jitter-free.
+     * @param {boolean} enabled
+     */
+    setClassicalFallback(enabled) {
+        wasm.wasmscanner_setClassicalFallback(this.__wbg_ptr, enabled);
+    }
+    /**
      * Create a scanner tuned for a specific workload.
      *
      * `analysisSize` trades accuracy for speed: 480 is a good choice for a
@@ -565,6 +668,16 @@ export function licenseStatus() {
 }
 
 /**
+ * Unpack the embedded model weights for WebGPU execution when the active
+ * license permits neural detection. Returns `undefined` when locked or unpermitted.
+ * @returns {BuiltinGraph | undefined}
+ */
+export function loadBuiltinGraph() {
+    const ret = wasm.loadBuiltinGraph();
+    return ret === 0 ? undefined : BuiltinGraph.__wrap(ret);
+}
+
+/**
  * Model input for one frame: planar `f32` RGB, 384x384, normalised to `[-1, 1]`.
  *
  * The browser cannot use `ort` (the crate has no wasm backend), so the graph runs
@@ -671,6 +784,9 @@ function __wbg_get_imports() {
     };
 }
 
+const BuiltinGraphFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_builtingraph_free(ptr, 1));
 const DetectResultFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_detectresult_free(ptr, 1));
@@ -684,6 +800,11 @@ const WasmScannerFinalization = (typeof FinalizationRegistry === 'undefined')
 function getArrayF32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getFloat32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
+function getArrayU32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
 }
 
 function getArrayU8FromWasm0(ptr, len) {
@@ -710,6 +831,14 @@ function getFloat32ArrayMemory0() {
 function getStringFromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+}
+
+let cachedUint32ArrayMemory0 = null;
+function getUint32ArrayMemory0() {
+    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+    }
+    return cachedUint32ArrayMemory0;
 }
 
 let cachedUint8ArrayMemory0 = null;
@@ -807,6 +936,7 @@ function __wbg_finalize_init(instance, module) {
     wasmModule = module;
     cachedDataViewMemory0 = null;
     cachedFloat32ArrayMemory0 = null;
+    cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

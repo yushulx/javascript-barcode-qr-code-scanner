@@ -184,13 +184,24 @@ let preferredEngine = ENGINES.DOCSCANNER;
 const DOCSCANNER_LICENSE =
     "eyJleHAiOjE3OTc1NzMyNDIsImZlYXR1cmVzIjpbXSwiaWF0IjoxNzk2OTY4NDQyLCJsaWNlbnNlZSI6ImphdmFzY3JpcHQtYmFyY29kZS1xci1jb2RlLXNjYW5uZXIgZGVtbyAoNy1kYXkpIiwidiI6MX0.tQBqzsBPThHBNJ8bb-BaE5yay_6bfQWXFIB8NTYdj1Znik8iNWjd9WteKZrqQgY8k6605uLw4xSGsDKgY50SCA";
 let docScannerLicensed = false;
+let docScannerModule = null;
 let docScanner = null;
 let docScannerReady = false;
+let docScannerBackend = "WASM";
+let webGpuDetector = null;
+let docScannerWorker = null;
+let workerReqId = 0;
+const workerPending = new Map();
+let webGpuCanvas = null;
+let webGpuCtx = null;
 let wasmFrameCanvas = null;
 let wasmFrameCtx = null;
+let liveSmoothQuad = null;
+let latestDetectedQuadAt = 0;
 let ddnReady = false;
 
-const DOCSCANNER_MAX_SIDE = 640;
+const DOCSCANNER_MAX_SIDE = 480;
+const DOCSCANNER_INPUT_SIZE = 384;
 const DOCSCANNER_MIN_CONFIDENCE = 0.5;
 
 /* Last measurement per detector, so switching does not erase the comparison.
@@ -399,10 +410,63 @@ function isQuadStable(current, previous) {
     return iou >= quadStabilizer.iouThreshold && areaDelta <= quadStabilizer.areaDeltaThreshold;
 }
 
+function resetDocScannerState() {
+    liveSmoothQuad = null;
+    if (docScanner) docScanner.reset();
+    if (docScannerWorker) docScannerWorker.postMessage({ type: "reset" });
+}
+
 function resetStabilizer() {
     stableCounter = 0;
     lastQuad = null;
     latestDetectedQuad = null;
+    latestDetectedQuadAt = 0;
+}
+
+/** Normalize quad corner ordering to canonical [TL, TR, BR, BL] clockwise in
+ *  y-down image space, matching DocScanner's Rust `Quad::from_unordered` and
+ *  Dynamsoft DDN's `roi.points` expectation. */
+function canonicalizeQuad(points, width, height) {
+    if (!Array.isArray(points) || points.length !== 4) return null;
+    const maxX = Math.max(1, width - 1);
+    const maxY = Math.max(1, height - 1);
+    const pts = [];
+    for (const p of points) {
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+        pts.push({
+            x: Math.max(0, Math.min(maxX, p.x)),
+            y: Math.max(0, Math.min(maxY, p.y)),
+        });
+    }
+    const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) * 0.25;
+    const cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) * 0.25;
+    pts.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+
+    let best = 0;
+    let bestKey = Infinity;
+    for (let i = 0; i < 4; i += 1) {
+        const key = (pts[i].x - cx) + (pts[i].y - cy) * 1.02;
+        if (key < bestKey) {
+            bestKey = key;
+            best = i;
+        }
+    }
+    const ordered = [
+        pts[best],
+        pts[(best + 1) % 4],
+        pts[(best + 2) % 4],
+        pts[(best + 3) % 4],
+    ];
+    let area2 = 0;
+    for (let i = 0; i < 4; i += 1) {
+        const a = ordered[i];
+        const b = ordered[(i + 1) % 4];
+        area2 += a.x * b.y - b.x * a.y;
+    }
+    if (area2 < 0) {
+        return [ordered[0], ordered[3], ordered[2], ordered[1]];
+    }
+    return ordered;
 }
 
 function drawOverlay(points) {
@@ -1303,7 +1367,7 @@ async function initCamera(deviceId = null, facingMode = null) {
     resizeOverlay();
     clearOverlay();
     resetStabilizer();
-    if (docScanner) docScanner.reset();
+    resetDocScannerState();
     resetActivePerf();
     await refreshCameraList();
     syncResolutionHint();
@@ -1378,10 +1442,16 @@ async function captureCurrentFrameCanvas() {
 }
 
 async function normalizeDocument(frameCanvas, points) {
+    const clean = canonicalizeQuad(points, frameCanvas.width, frameCanvas.height);
+    if (!clean) return null;
+
     if (cvr) {
         try {
             const settings = await cvr.getSimplifiedSettings(NORMALIZE_TEMPLATE);
-            settings.roi.points = points;
+            settings.roi.points = clean.map((p) => ({
+                x: Math.round(p.x),
+                y: Math.round(p.y),
+            }));
             settings.roiMeasuredInPercentage = 0;
             await cvr.updateSettings(NORMALIZE_TEMPLATE, settings);
 
@@ -1396,11 +1466,11 @@ async function normalizeDocument(frameCanvas, points) {
                     return item.toCanvas();
                 }
             }
-        } catch (_) {
-            /* fall through to the local rectifier */
+        } catch (err) {
+            console.warn("[demo] Dynamsoft normalization failed, using local rectifier:", err);
         }
     }
-    return normalizeWithDocScanner(frameCanvas, points);
+    return normalizeWithDocScanner(frameCanvas, clean);
 }
 
 /** Rectify with the local WASM engine. The DocScanner path has to keep working
@@ -1409,16 +1479,19 @@ function normalizeWithDocScanner(frameCanvas, points) {
     if (!docScanner || !docScannerReady || !Array.isArray(points) || points.length !== 4) {
         return null;
     }
+    const clean = canonicalizeQuad(points, frameCanvas.width, frameCanvas.height);
+    if (!clean) return null;
     try {
         const width = frameCanvas.width;
         const height = frameCanvas.height;
         const image = frameCanvas.getContext("2d").getImageData(0, 0, width, height);
         const rgba = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength);
         const corners = [];
-        for (const point of points) {
+        for (const point of clean) {
             corners.push(point.x / width, point.y / height);
         }
-        const page = docScanner.processRgbaPage(rgba, width, height, corners, 1);
+        // mode=0 (natural color, no aggressive MagicColor washout) keeps fine text crisp.
+        const page = docScanner.processRgbaPage(rgba, width, height, corners, 0);
         if (!page) return null;
         try {
             const out = document.createElement("canvas");
@@ -1427,7 +1500,7 @@ function normalizeWithDocScanner(frameCanvas, points) {
             const data = new Uint8ClampedArray(page.data);
             out.getContext("2d").putImageData(new ImageData(data, page.width, page.height), 0, 0);
             console.info(
-                `[demo] rectified with DocScanner (Dynamsoft unavailable): ${page.width}x${page.height}`
+                `[demo] rectified with DocScanner (local fallback): ${page.width}x${page.height}`
             );
             return out;
         } finally {
@@ -1439,30 +1512,47 @@ function normalizeWithDocScanner(frameCanvas, points) {
     }
 }
 
-async function performCapture({ autoCaptured = false, quadPoints = null } = {}) {
+async function performCapture({ autoCaptured = false, quadPoints = null, frameCanvas = null } = {}) {
     if (isCaptureInProgress || coolDown) return;
     isCaptureInProgress = true;
     captureBtn.classList.add("capturing");
 
     try {
-        const frameCanvas = await captureCurrentFrameCanvas();
-        let resultCanvas = null;
+        const frozenCanvas = frameCanvas || await captureCurrentFrameCanvas();
+        let activeQuad = quadPoints;
 
-        if (quadPoints && quadPoints.length === 4) {
-            resultCanvas = await normalizeDocument(frameCanvas, quadPoints);
+        // For manual tap (or when frameCanvas was just grabbed), run one fresh
+        // detection directly on the frozen still frame so corners match the
+        // exact pixels being rectified (eliminates motion blur & frame skew).
+        if (!activeQuad || !frameCanvas) {
+            const fresh = await detectQuadOnStillCanvas(frozenCanvas);
+            if (fresh && fresh.quad) {
+                activeQuad = fresh.quad;
+            } else if (!activeQuad && latestDetectedQuad && (performance.now() - latestDetectedQuadAt) < 400) {
+                activeQuad = latestDetectedQuad;
+            }
+        }
+
+        if (activeQuad && activeQuad.length === 4) {
+            activeQuad = canonicalizeQuad(activeQuad, frozenCanvas.width, frozenCanvas.height);
+        }
+
+        let resultCanvas = null;
+        if (activeQuad && activeQuad.length === 4) {
+            resultCanvas = await normalizeDocument(frozenCanvas, activeQuad);
         }
 
         if (!resultCanvas) {
-            resultCanvas = frameCanvas;
+            resultCanvas = frozenCanvas;
             if (!autoCaptured) {
                 showToast("No document detected. Using original image.");
             }
         }
 
-        addPage(resultCanvas, { originalCanvas: frameCanvas, quadPoints: quadPoints });
-        analytics.success(quadPoints ? "camera" : "camera-untrimmed", autoCaptured ? "auto" : "manual", {
+        addPage(resultCanvas, { originalCanvas: frozenCanvas, quadPoints: activeQuad });
+        analytics.success(activeQuad ? "camera" : "camera-untrimmed", autoCaptured ? "auto" : "manual", {
             page_count: pages.length,
-            normalized: !!resultCanvas && quadPoints !== null
+            normalized: !!resultCanvas && activeQuad !== null
         });
         if (autoCaptured) showAutoCaptureIndicator();
     } catch (error) {
@@ -1490,12 +1580,7 @@ async function processGalleryFile(file) {
         const perfKey = detectorKey();
         let detection;
         if (detectionEngine === ENGINES.DOCSCANNER && docScannerReady) {
-            docScanner.reset();
-            try {
-                detection = detectQuadFromCanvas(baseCanvas);
-            } finally {
-                docScanner.reset();
-            }
+            detection = await detectQuadOnStillCanvas(baseCanvas);
         } else {
             detection = await feedback.run("Detecting document boundary…", () =>
                 detectQuadWithDynamsoft(baseCanvas)
@@ -1509,7 +1594,7 @@ async function processGalleryFile(file) {
             `[demo] ${perfKey} gallery detect: ${elapsed.toFixed(1)} ms ` +
             `(${detection.source || "?"}${Number.isFinite(detection.confidence) ? `, ${Math.round(detection.confidence * 100)}%` : ""})`
         );
-        const quad = detection.quad;
+        const quad = canonicalizeQuad(detection.quad, baseCanvas.width, baseCanvas.height);
 
         if (quad) {
             const normalized = await normalizeDocument(baseCanvas, quad);
@@ -1570,7 +1655,7 @@ function formatPerf(p) {
 }
 
 function engineName(engine) {
-    return engine === ENGINES.DOCSCANNER ? "DocScanner" : "Dynamsoft DDN";
+    return engine === ENGINES.DOCSCANNER ? `DocScanner · ${docScannerBackend}` : "Dynamsoft DDN";
 }
 
 function detectorShort(key) {
@@ -1628,11 +1713,53 @@ function updateEngineUi() {
     renderPerfHud();
 }
 
+function startDocScannerWorker(license) {
+    return new Promise((resolve, reject) => {
+        const workerUrl = new URL("vendor/doc-scanner/doc-scanner-worker.js", document.baseURI).href;
+        const worker = new Worker(workerUrl, { type: "module" });
+        const initId = ++workerReqId;
+        const onError = (err) => {
+            workerPending.delete(initId);
+            worker.terminate();
+            reject(new Error(err?.message || "Worker failed to load"));
+        };
+        worker.addEventListener("error", onError, { once: true });
+        worker.onmessage = (event) => {
+            const msg = event.data;
+            if (!msg) return;
+            const entry = workerPending.get(msg.id);
+            if (!entry) return;
+            workerPending.delete(msg.id);
+            if (msg.type === "init") {
+                worker.removeEventListener("error", onError);
+                if (msg.ok) resolve(msg);
+                else {
+                    worker.terminate();
+                    reject(new Error(msg.error || "Worker init failed"));
+                }
+            } else {
+                entry.resolve(msg);
+            }
+        };
+        workerPending.set(initId, { resolve, reject });
+        worker.postMessage({
+            type: "init",
+            id: initId,
+            license,
+            analysisSize: DOCSCANNER_MAX_SIDE,
+            maxOutputSide: 2400,
+            minConfidence: DOCSCANNER_MIN_CONFIDENCE,
+        });
+        docScannerWorker = worker;
+    });
+}
+
 async function loadDocScannerEngine() {
     try {
         const url = new URL("vendor/doc-scanner/pkg/doc_scanner_wasm.js", document.baseURI).href;
         const mod = await import(url);
         await mod.default();
+        docScannerModule = mod;
         // Present the embedded demo license before creating WasmScanner: the
         // embedded model checks license permission at construction time.
         docScannerLicensed = mod.setLicense(DOCSCANNER_LICENSE);
@@ -1644,11 +1771,33 @@ async function loadDocScannerEngine() {
             throw new Error(`DocScanner license ${mod.licenseStatus()} — demo build expired or invalid`);
         }
         docScanner = mod.WasmScanner.withOptions(DOCSCANNER_MAX_SIDE, 2400, DOCSCANNER_MIN_CONFIDENCE);
+        docScanner.setClassicalFallback(false);
+        docScannerBackend = "WASM";
+
+        // Prefer WebGPU compute for real-time 30+ FPS; fall back to a dedicated
+        // WASM SIMD Web Worker so the main UI thread never blocks.
+        try {
+            const gpuUrl = new URL("vendor/doc-scanner/webgpu-engine.js", document.baseURI).href;
+            const { createWebGpuDetector } = await import(gpuUrl);
+            webGpuDetector = await createWebGpuDetector(mod);
+            docScannerBackend = "WebGPU";
+            console.info("[demo] DocScanner WebGPU engine active (zero external .onnx)");
+        } catch (gpuError) {
+            console.info("[demo] WebGPU unavailable, starting WASM SIMD Worker:", gpuError?.message || gpuError);
+            try {
+                await startDocScannerWorker(DOCSCANNER_LICENSE);
+                docScannerBackend = "WASM Worker";
+            } catch (workerError) {
+                console.warn("[demo] Worker unavailable, using main-thread WASM:", workerError);
+                docScannerWorker = null;
+                docScannerBackend = "WASM";
+            }
+        }
+
         docScannerReady = true;
         console.info(
-            `[demo] DocScanner WASM ready: engine ${mod.engineVersion()}, ` +
-            `detector ${docScanner.detector} (model=${docScanner.hasModel}), ` +
-            `${mod.threadCount()} thread(s)`
+            `[demo] DocScanner ready: engine ${mod.engineVersion()}, ` +
+            `backend ${docScannerBackend}, detector ${docScanner.detector}`
         );
     } catch (error) {
         docScannerReady = false;
@@ -1685,7 +1834,7 @@ function setDetectionEngine(engine, { persist = true } = {}) {
     // Temporal state belongs to one engine; never inherit it across a switch.
     resetStabilizer();
     clearOverlay();
-    if (docScanner) docScanner.reset();
+    resetDocScannerState();
     const p = perfByDetector[detectorKey()];
     if (p) {
         p.lastDoneTs = 0;
@@ -1750,13 +1899,74 @@ function isPlausibleQuad(points, width, height) {
     return minSide >= Math.min(width, height) * 0.06;
 }
 
-/** Run the WASM DocScanner engine on a video or canvas source, downscaling to
- *  DOCSCANNER_MAX_SIDE (preserving aspect ratio) before reading RGBA into WASM.
- *  Corners come back normalized, so they are scaled to (srcW, srcH) here. */
-function detectQuadFromSource(source, srcW, srcH) {
-    if (!docScannerReady || !docScanner || !srcW || !srcH) {
-        return { quad: null, confidence: null, source: null };
+function smoothLiveQuad(rawQuad, width, height) {
+    const clean = canonicalizeQuad(rawQuad, width, height);
+    if (!clean) {
+        liveSmoothQuad = null;
+        return null;
     }
+    if (!liveSmoothQuad) {
+        liveSmoothQuad = clean;
+        return clean;
+    }
+    const diag = Math.hypot(width, height) || 1;
+    let maxDelta = 0;
+    for (let i = 0; i < 4; i += 1) {
+        maxDelta = Math.max(maxDelta, Math.hypot(clean[i].x - liveSmoothQuad[i].x, clean[i].y - liveSmoothQuad[i].y));
+    }
+    const ratio = maxDelta / diag;
+    if (ratio > 0.14) {
+        liveSmoothQuad = clean;
+        return clean;
+    }
+    const alpha = Math.min(0.85, 0.35 + ratio * 8.0);
+    const out = clean.map((p, i) => ({
+        x: liveSmoothQuad[i].x + (p.x - liveSmoothQuad[i].x) * alpha,
+        y: liveSmoothQuad[i].y + (p.y - liveSmoothQuad[i].y) * alpha,
+    }));
+    liveSmoothQuad = canonicalizeQuad(out, width, height) || clean;
+    return liveSmoothQuad;
+}
+
+async function detectWithWebGpu(source, srcW, srcH, { smooth = true } = {}) {
+    if (!webGpuDetector || !docScannerModule) {
+        return { quad: null, confidence: null, source: "webgpu" };
+    }
+    if (!webGpuCanvas) {
+        webGpuCanvas = document.createElement("canvas");
+        webGpuCanvas.width = DOCSCANNER_INPUT_SIZE;
+        webGpuCanvas.height = DOCSCANNER_INPUT_SIZE;
+        webGpuCtx = webGpuCanvas.getContext("2d", { willReadFrequently: true });
+    }
+    webGpuCtx.drawImage(source, 0, 0, DOCSCANNER_INPUT_SIZE, DOCSCANNER_INPUT_SIZE);
+    const { seg, heatmap, offset } = await webGpuDetector.run(webGpuCanvas);
+    const img384 = webGpuCtx.getImageData(0, 0, DOCSCANNER_INPUT_SIZE, DOCSCANNER_INPUT_SIZE);
+    const rgba384 = new Uint8Array(img384.data.buffer, img384.data.byteOffset, img384.data.byteLength);
+    const decoded = docScannerModule.decodeAndRefineModelOutputs(
+        seg,
+        heatmap,
+        offset,
+        rgba384,
+        DOCSCANNER_INPUT_SIZE,
+        DOCSCANNER_INPUT_SIZE,
+    );
+    if (!decoded || decoded.length < 9) {
+        if (smooth) liveSmoothQuad = null;
+        return { quad: null, confidence: null, source: "webgpu" };
+    }
+    const confidence = decoded[8];
+    if (confidence < DOCSCANNER_MIN_CONFIDENCE) {
+        if (smooth) liveSmoothQuad = null;
+        return { quad: null, confidence, source: "webgpu" };
+    }
+    const rawQuad = normalizedToPixels(decoded, srcW, srcH);
+    const quad = smooth
+        ? smoothLiveQuad(rawQuad, srcW, srcH)
+        : canonicalizeQuad(rawQuad, srcW, srcH);
+    return { quad, confidence, source: "webgpu" };
+}
+
+function getDownscaledRgba(source, srcW, srcH) {
     const scale = Math.min(1, DOCSCANNER_MAX_SIDE / Math.max(srcW, srcH));
     const cw = Math.max(16, Math.round(srcW * scale));
     const ch = Math.max(16, Math.round(srcH * scale));
@@ -1773,16 +1983,53 @@ function detectQuadFromSource(source, srcW, srcH) {
     }
     wasmFrameCtx.drawImage(source, 0, 0, cw, ch);
     const image = wasmFrameCtx.getImageData(0, 0, cw, ch);
-    // A view, not a copy: wasm-bindgen reads the bytes straight out of this buffer.
-    const rgba = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength);
+    return {
+        cw,
+        ch,
+        rgba: new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength),
+    };
+}
+
+function detectWithWorker(source, srcW, srcH) {
+    return new Promise((resolve) => {
+        if (!docScannerWorker) {
+            resolve({ quad: null, confidence: null, source: null });
+            return;
+        }
+        const { cw, ch, rgba } = getDownscaledRgba(source, srcW, srcH);
+        const copy = rgba.slice();
+        const id = ++workerReqId;
+        workerPending.set(id, {
+            resolve: (msg) => {
+                if (!msg || !msg.corners) {
+                    resolve({ quad: null, confidence: msg?.confidence ?? null, source: msg?.source || "worker" });
+                    return;
+                }
+                const quad = canonicalizeQuad(normalizedToPixels(msg.corners, srcW, srcH), srcW, srcH);
+                resolve({ quad, confidence: msg.confidence, source: msg.source || "worker" });
+            },
+            reject: () => resolve({ quad: null, confidence: null, source: "worker" }),
+        });
+        docScannerWorker.postMessage(
+            { type: "detect", id, buffer: copy.buffer, width: cw, height: ch, timestamp: performance.now() },
+            [copy.buffer],
+        );
+    });
+}
+
+function detectQuadSyncFromSource(source, srcW, srcH) {
+    if (!docScannerReady || !docScanner || !srcW || !srcH) {
+        return { quad: null, confidence: null, source: null };
+    }
+    const { cw, ch, rgba } = getDownscaledRgba(source, srcW, srcH);
     const detector = docScanner.detector;
     const det = docScanner.detectRgba(rgba, cw, ch, 0, performance.now());
     if (!det) return { quad: null, confidence: null, source: detector };
     try {
         // Read the getters once (each copies out of wasm memory), then free: this
         // runs per frame, and leaving every result to the GC grows the heap.
-        const quad = normalizedToPixels(det.corners, srcW, srcH);
-        const valid = docScanner.hasModel || isPlausibleQuad(quad, srcW, srcH);
+        const quad = canonicalizeQuad(normalizedToPixels(det.corners, srcW, srcH), srcW, srcH);
+        const valid = quad && (docScanner.hasModel || isPlausibleQuad(quad, srcW, srcH));
         return {
             quad: valid ? quad : null,
             confidence: det.confidence,
@@ -1793,38 +2040,21 @@ function detectQuadFromSource(source, srcW, srcH) {
     }
 }
 
-function detectQuadFromCanvas(canvas) {
-    return detectQuadFromSource(canvas, canvas.width, canvas.height);
-}
-
-async function detectQuadWithDynamsoft(source) {
-    if (!cvr) return { quad: null, confidence: null, source: "ddn" };
-    try {
-        const result = await cvr.capture(source, DETECT_TEMPLATE);
-        for (const item of result.items || []) {
-            if (item.location && item.location.points && item.location.points.length === 4) {
-                // DDN reports confidence on a 0-100 scale; the SDK uses 0-1.
-                let confidence = null;
-                if (typeof item.confidence === "number" && Number.isFinite(item.confidence)) {
-                    confidence = item.confidence > 1 ? item.confidence / 100 : item.confidence;
-                }
-                return { quad: item.location.points, confidence, source: "ddn" };
-            }
-        }
-    } catch (error) {
-        if (ddnReady) {
-            // A license that expires mid-session surfaces here, not at startup.
-            ddnReady = false;
-            console.warn("[demo] Dynamsoft DDN failed at runtime; switching to DocScanner:", error);
-            applyPreferredEngine();
-        }
+async function detectQuadOnStillCanvas(canvas) {
+    if (!docScannerReady || !canvas || !canvas.width || !canvas.height) {
+        return { quad: null, confidence: null, source: null };
     }
-    return { quad: null, confidence: null, source: "ddn" };
+    if (webGpuDetector) {
+        return detectWithWebGpu(canvas, canvas.width, canvas.height, { smooth: false });
+    }
+    docScanner.reset();
+    try {
+        return detectQuadSyncFromSource(canvas, canvas.width, canvas.height);
+    } finally {
+        docScanner.reset();
+    }
 }
 
-/** One detection on the live video, through whichever engine is selected.
- *  Both paths pay for their own frame grab, so the caller's timer means the
- *  same thing in both modes. */
 async function detectCurrentFrame() {
     if (detectionEngine === ENGINES.DOCSCANNER) {
         const vw = videoElement.videoWidth;
@@ -1832,7 +2062,13 @@ async function detectCurrentFrame() {
         if (!vw || !vh || !docScannerReady) {
             return { quad: null, confidence: null, source: null };
         }
-        return detectQuadFromSource(videoElement, vw, vh);
+        if (webGpuDetector) {
+            return detectWithWebGpu(videoElement, vw, vh, { smooth: true });
+        }
+        if (docScannerWorker) {
+            return detectWithWorker(videoElement, vw, vh);
+        }
+        return detectQuadSyncFromSource(videoElement, vw, vh);
     }
     return detectQuadWithDynamsoft(videoElement);
 }
@@ -1856,22 +2092,8 @@ async function scanLoop() {
 
         if (quad) {
             latestDetectedQuad = quad;
+            latestDetectedQuadAt = performance.now();
             drawOverlay(quad);
-
-            if (manualCapturePending) {
-                manualCapturePending = false;
-                if (captureTimeoutId) {
-                    clearTimeout(captureTimeoutId);
-                    captureTimeoutId = null;
-                }
-                resetStabilizer();
-                await performCapture({ autoCaptured: false, quadPoints: quad });
-                isProcessingFrame = false;
-                if (isScanning) {
-                    scanLoopId = requestAnimationFrame(scanLoop);
-                }
-                return;
-            }
 
             if (!lastQuad) {
                 lastQuad = quad;
@@ -1886,7 +2108,8 @@ async function scanLoop() {
 
             if (quadStabilizer.enabled && stableCounter >= quadStabilizer.stableFrameCount) {
                 resetStabilizer();
-                await performCapture({ autoCaptured: true, quadPoints: quad });
+                const frameCanvas = await captureCurrentFrameCanvas();
+                await performCapture({ autoCaptured: true, quadPoints: quad, frameCanvas });
             }
         } else {
             clearOverlay();
@@ -1934,8 +2157,9 @@ function renderResult() {
     const filtered = buildFilteredCanvas(page);
 
     const rect = resultCanvas.getBoundingClientRect();
-    const cw = Math.round(rect.width);
-    const ch = Math.round(rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const cw = Math.round(rect.width * dpr);
+    const ch = Math.round(rect.height * dpr);
     if (cw > 0 && ch > 0) {
         resultCanvas.width = cw;
         resultCanvas.height = ch;
@@ -1947,6 +2171,8 @@ function renderResult() {
     const dx = Math.round((resultCanvas.width - dw) / 2);
     const dy = Math.round((resultCanvas.height - dh) / 2);
 
+    resultCtx.imageSmoothingEnabled = true;
+    resultCtx.imageSmoothingQuality = "high";
     resultCtx.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
     resultCtx.drawImage(filtered, dx, dy, dw, dh);
 
@@ -2129,8 +2355,12 @@ function renderEditCanvas() {
     const cw = Math.round(rect.width);
     const ch = Math.round(rect.height);
     if (cw === 0 || ch === 0) return;
-    editCanvasEl.width = cw;
-    editCanvasEl.height = ch;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    editCanvasEl.width = Math.round(cw * dpr);
+    editCanvasEl.height = Math.round(ch * dpr);
+    editCtx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    editCtx2.imageSmoothingEnabled = true;
+    editCtx2.imageSmoothingQuality = "high";
 
     const img = editState.originalCanvas;
     const scale = Math.min(cw / img.width, ch / img.height);
@@ -2314,17 +2544,14 @@ function wireEvents() {
     });
 
     pointerTap(captureBtn, async () => {
-        if (coolDown) return;
-        manualCapturePending = true;
-        latestDetectedQuad = null;
-
-        if (captureTimeoutId) clearTimeout(captureTimeoutId);
-        captureTimeoutId = setTimeout(async () => {
-            if (manualCapturePending) {
-                manualCapturePending = false;
-                await performCapture({ autoCaptured: false, quadPoints: null });
-            }
-        }, 500);
+        if (coolDown || isCaptureInProgress) return;
+        manualCapturePending = false;
+        if (captureTimeoutId) {
+            clearTimeout(captureTimeoutId);
+            captureTimeoutId = null;
+        }
+        resetStabilizer();
+        await performCapture({ autoCaptured: false });
     });
 
     pointerTap(galleryBtn, () => galleryInput.click());
