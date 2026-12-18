@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "dynamsoft-capture-vision-bundle": "^3.6.6000",
-    "dynamsoft-document-viewer": "^5.0.1",
+    "dynamsoft-document-viewer": "^5.1.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {
