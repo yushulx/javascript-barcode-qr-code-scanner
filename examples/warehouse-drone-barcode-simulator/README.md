@@ -85,4 +85,4 @@ for production use.
 
 ## Blog
 
-[Warehouse Drone Barcode Scanning: Live 720p vs High-Resolution Capture in a 3D Simulator](https://www.dynamsoft.com/codepool/warehouse-drone-barcode-scanning-simulator.html)
+[Warehouse Drone Barcode Scanning: Live 720p vs High-Resolution Capture in a Physics-Based 3D Simulator](https://www.dynamsoft.com/codepool/warehouse-drone-barcode-scanning-simulator.html)
