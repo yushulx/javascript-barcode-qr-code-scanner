@@ -52,7 +52,7 @@ This repository contains **JavaScript** examples demonstrating how to use [Dynam
 - [Warehouse Drone Barcode Simulator](https://www.dynamsoft.com/codepool/demos/warehouse-drone-barcode-simulator/) — a 3D rack aisle comparing a live on-device scan with a high-resolution still capture on the same pose: [examples/warehouse-drone-barcode-simulator](examples/warehouse-drone-barcode-simulator)
 
 ## Blog
-- [Warehouse Drone Barcode Scanning: Architectures, Protocols and a 3D Simulator](https://www.dynamsoft.com/codepool/warehouse-drone-barcode-scanning-architecture.html)
+- [Warehouse Drone Barcode Scanning: Live 720p vs High-Resolution Capture in a 3D Simulator](https://www.dynamsoft.com/codepool/warehouse-drone-barcode-scanning-simulator.html)
 - [How to Use WebGL to Accelerate Web Barcode and QR Code Decoding Speed](https://www.dynamsoft.com/codepool/webgl-accelerate-web-barcode-decoding-speed.html)
 - [Build a Barcode Scanner Using JavaScript and HTML5](https://www.dynamsoft.com/codepool/html5-barcode-reader-javascript-webassembly.html)
 - [Reading Driver’s License Information from PDF417 in JavaScript](https://www.dynamsoft.com/codepool/javascript-driver-license-pdf417-web.html)
