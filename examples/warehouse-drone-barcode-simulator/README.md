@@ -1,6 +1,6 @@
 # Warehouse Drone Barcode Simulator
 
-A 3D warehouse aisle in the browser that compares two barcode pipelines on the
+A physics-based 3D warehouse aisle in the browser that compares two barcode pipelines on the
 same camera pose: a lightweight on-device template scanning live frames, and a
 heavy server-style template decoding a 2560×1440 or 3840×2160 still capture.
 Built with Three.js, bwip-js and Dynamsoft Barcode Reader 11.6 WebAssembly.
@@ -35,6 +35,9 @@ Built with Three.js, bwip-js and Dynamsoft Barcode Reader 11.6 WebAssembly.
   glare (clearcoat shell, camera spot light and a sheen band on the film).
 - **Camera controls** — live camera resolution, camera height (0.65–2.35 m),
   pan and tilt; drag inside the 3D view to look around; Reset view.
+- **Fullscreen** — the expand button in the top-right corner of the 3D view
+  puts the whole app (viewport, toolbar, controls, scorecards and read list)
+  into browser fullscreen; the same button or Esc exits.
 - **Copy parameters** — exports the current setup as JSON: resolutions,
   exposures, height, pan, tilt, stand-off, cruise speed, position, glare and
   the two template names.

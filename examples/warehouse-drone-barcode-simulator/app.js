@@ -105,7 +105,8 @@ const dom = {
   scanLog: $('scan-log'),
   uniqueCount: $('unique-count'),
   logEmpty: $('log-empty'),
-  clearLog: $('clear-log')
+  clearLog: $('clear-log'),
+  fullscreenButton: $('fullscreen-button')
 };
 
 const frameCanvas = document.createElement('canvas');
@@ -583,6 +584,7 @@ function bindViewDrag() {
   let drag = null;
 
   element.addEventListener('pointerdown', function (event) {
+    if (event.target && event.target.closest && event.target.closest('button')) return;
     if (!state.ready || state.capturing) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const current = scene.getState();
@@ -721,6 +723,44 @@ function setPlaying(playing) {
   scheduleLoop();
 }
 
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+let lastFullscreen = false;
+
+function syncFullscreenUi() {
+  const active = fullscreenElement() === dom.app;
+  dom.fullscreenButton.classList.toggle('is-fullscreen', active);
+  dom.fullscreenButton.setAttribute('aria-pressed', String(active));
+  dom.fullscreenButton.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Enter fullscreen');
+  dom.fullscreenButton.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+  hudResizePending = true;
+}
+
+function onFullscreenChange() {
+  const active = fullscreenElement() === dom.app;
+  syncFullscreenUi();
+  if (active !== lastFullscreen) {
+    lastFullscreen = active;
+    if (window.DemoAnalytics) window.DemoAnalytics.action('drone_fullscreen', { fullscreen: active });
+  }
+}
+
+function toggleFullscreen() {
+  if (fullscreenElement() === dom.app) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!exit) return;
+    const result = exit.call(document);
+    if (result && typeof result.catch === 'function') result.catch(function () {});
+    return;
+  }
+  const request = dom.app.requestFullscreen || dom.app.webkitRequestFullscreen;
+  if (!request) return;
+  const result = request.call(dom.app);
+  if (result && typeof result.catch === 'function') result.catch(function () {});
+}
+
 function bindControls() {
   dom.toggleButton.addEventListener('click', function () {
     if (!state.ready || state.capturing) return;
@@ -810,6 +850,13 @@ function bindControls() {
   dom.retryButton.addEventListener('click', function () {
     boot();
   });
+
+  dom.fullscreenButton.addEventListener('click', toggleFullscreen);
+  if (!(dom.app.requestFullscreen || dom.app.webkitRequestFullscreen)) {
+    dom.fullscreenButton.hidden = true;
+  }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 }
 
 /* ------------------------------------------------------------------- loop */
@@ -909,7 +956,9 @@ window.__droneSim = {
   frameCanvas: frameCanvas,
   hiresCanvas: hiresCanvas,
   getScene: function () { return scene; },
-  isReady: function () { return state.ready; }
+  isReady: function () { return state.ready; },
+  toggleFullscreen: toggleFullscreen,
+  isFullscreen: function () { return fullscreenElement() === dom.app; }
 };
 
 requestAnimationFrame(animationFrame);

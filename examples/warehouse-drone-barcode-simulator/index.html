@@ -6,13 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Warehouse Drone Barcode Simulator — Three.js + Dynamsoft Barcode Reader</title>
     <meta name="description"
-        content="A 3D warehouse aisle that compares a live on-device barcode scan with a high-resolution still capture on the same camera pose. Three.js scene, real barcode labels, Dynamsoft Barcode Reader 11.6 in the browser.">
+        content="A physics-based 3D warehouse aisle that compares a live on-device barcode scan with a high-resolution still capture on the same camera pose. Three.js scene, real barcode labels, Dynamsoft Barcode Reader 11.6 in the browser.">
     <meta name="robots" content="index, follow">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=20261223c">
+    <link rel="stylesheet" href="styles.css?v=20261223d">
 
 </head>
 
@@ -45,6 +45,19 @@
                                 id="live-label">LIVE</span></span>
                         <span class="dws-chip dws-chip-meta" id="live-meta">1280×720 · drone_fast</span>
                         <span class="dws-chip dws-chip-truth" id="inview-chip">in frame 0</span>
+                        <button class="dws-fs-btn" id="fullscreen-button" type="button"
+                            aria-label="Enter fullscreen" aria-pressed="false" title="Enter fullscreen">
+                            <svg class="dws-icon-expand" viewBox="0 0 24 24" width="15" height="15"
+                                aria-hidden="true">
+                                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <svg class="dws-icon-collapse" viewBox="0 0 24 24" width="15" height="15"
+                                aria-hidden="true">
+                                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
                     </div>
                     <div class="dws-legend" aria-hidden="true">
                         <span><i class="dws-swatch dws-swatch-fast"></i>720p fast scan</span>
@@ -274,7 +287,7 @@
     <!-- Dynamsoft Barcode Reader 11.6 bundle (DBR + Capture Vision router) -->
     <script src="https://cdn.jsdelivr.net/npm/dynamsoft-barcode-reader-bundle@11.6.6000/dist/dbr.bundle.js"></script>
     <script src="sdk.js?v=20261223c"></script>
-    <script type="module" src="app.js?v=20261223c"
+    <script type="module" src="app.js?v=20261223d"
         onerror="(function(){var o=document.getElementById('error-overlay');if(!o)return;document.getElementById('error-text').textContent='The simulator scripts could not be downloaded (Three.js or the barcode engine). Check your connection and reload the page.';document.getElementById('loading-overlay').hidden=true;o.hidden=false;})()"></script>
 </body>
 

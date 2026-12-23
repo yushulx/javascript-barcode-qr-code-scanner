@@ -285,6 +285,46 @@ body.explainer-page .demo-shell.dws-shell {
     background: rgba(8, 14, 24, .72);
 }
 
+.dws-fs-btn {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .13);
+    border-radius: 8px;
+    background: rgba(8, 14, 24, .72);
+    color: #e7eef8;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.dws-fs-btn:hover {
+    background: rgba(18, 30, 48, .88);
+    border-color: rgba(255, 255, 255, .3);
+}
+
+.dws-fs-btn:focus-visible {
+    outline: 2px solid #7cc4ff;
+    outline-offset: 2px;
+}
+
+.dws-fs-btn .dws-icon-collapse {
+    display: none;
+}
+
+.dws-fs-btn.is-fullscreen .dws-icon-expand {
+    display: none;
+}
+
+.dws-fs-btn.is-fullscreen .dws-icon-collapse {
+    display: block;
+}
+
 @keyframes dws-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: .35; }
@@ -1020,5 +1060,127 @@ input[type="range"]:focus-visible {
     .dws-log {
         grid-template-columns: minmax(0, 1fr);
         max-height: 220px;
+    }
+}
+
+/* --------------------------------------------------------------- fullscreen */
+
+.dws-app:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    padding: 10px 16px;
+    overflow: hidden;
+    gap: 12px 16px;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    background: #0a111c;
+}
+
+.dws-app:fullscreen .dws-stage-col {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-height: 0;
+    justify-content: flex-start;
+}
+
+.dws-app:fullscreen .dws-viewport {
+    width: min(100%, calc((100vh - 216px) * 16 / 9));
+    margin-inline: auto;
+    flex: 0 0 auto;
+}
+
+.dws-app:fullscreen .dws-toolbar {
+    width: min(100%, calc((100vh - 216px) * 16 / 9));
+    margin: 8px auto 0;
+}
+
+.dws-app:fullscreen .dws-btn,
+.dws-app:fullscreen .dws-select {
+    min-height: 34px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.dws-app:fullscreen .dws-modes {
+    width: min(100%, calc((100vh - 216px) * 16 / 9));
+    margin: 8px auto 0;
+    flex: 0 0 auto;
+}
+
+.dws-app:fullscreen .dws-mode {
+    gap: 6px;
+    padding: 8px 12px 9px;
+}
+
+.dws-app:fullscreen .dws-score-big {
+    font-size: 1.75rem;
+}
+
+.dws-app:fullscreen .dws-metrics {
+    padding-top: 6px;
+}
+
+.dws-app:fullscreen .dws-template-note {
+    display: none;
+}
+
+.dws-app:fullscreen .dws-panel {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.dws-app:fullscreen .dws-panel>.dws-card {
+    flex: 0 0 auto;
+}
+
+.dws-app:fullscreen .dws-panel>.dws-card:last-child {
+    flex: 1 0 auto;
+}
+
+.dws-app:fullscreen .dws-log-row {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.dws-app:fullscreen .dws-log {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 126px;
+}
+
+.dws-app:fullscreen .dws-btn-ghost {
+    color: #cbd5e1;
+}
+
+.dws-app:fullscreen .dws-btn-ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, .1);
+    color: #ffffff;
+}
+
+@media (max-width: 900px) {
+    .dws-app:fullscreen {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+    }
+
+    .dws-app:fullscreen .dws-stage-col,
+    .dws-app:fullscreen .dws-panel,
+    .dws-app:fullscreen .dws-log-row {
+        grid-column: 1;
+        grid-row: auto;
+        overflow: visible;
+        max-height: none;
+    }
+
+    .dws-app:fullscreen .dws-viewport {
+        width: 100%;
     }
 }
