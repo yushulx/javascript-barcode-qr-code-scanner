@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Warehouse Drone Barcode Simulator — Three.js + Dynamsoft Barcode Reader</title>
+    <meta name="description"
+        content="A 3D warehouse aisle that compares a live on-device barcode scan with a high-resolution still capture on the same camera pose. Three.js scene, real barcode labels, Dynamsoft Barcode Reader 11.6 in the browser.">
+    <meta name="robots" content="index, follow">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="styles.css?v=20261223c">
+
+</head>
+
+<body class="explainer-page">
+
+    <div class="demo-shell dws-shell">
+        <header class="dws-header">
+            <div class="dws-brand">
+                <img class="brand-logo" src="dynamsoft-logo-landing.svg" width="159" height="39" alt="Dynamsoft">
+                <span class="brand-divider" aria-hidden="true"></span>
+                <h1>Warehouse Drone Barcode Simulator</h1>
+            </div>
+            <p class="dws-subtitle">Fly an inventory drone along a rack wall: a lightweight 720p template scans live
+                frames on board, while a high-resolution capture from the same pose goes through a heavy server
+                template. Every label in the scene is a real barcode, decoded by Dynamsoft Barcode Reader in your
+                browser.</p>
+        </header>
+
+        <main class="dws-app" id="app" aria-busy="true">
+            <section class="dws-stage-col" aria-label="Drone camera and scan results">
+                <div class="dws-viewport" id="viewport">
+                    <canvas id="scene-canvas" class="dws-canvas"
+                        aria-label="3D warehouse rack wall seen from the drone camera"></canvas>
+                    <canvas id="hud-canvas" class="dws-hud" aria-hidden="true"></canvas>
+                    <div class="dws-frame" aria-hidden="true">
+                        <span></span><span></span><span></span><span></span>
+                    </div>
+                    <div class="dws-topbar">
+                        <span class="dws-chip dws-chip-live" id="live-chip"><i aria-hidden="true"></i><span
+                                id="live-label">LIVE</span></span>
+                        <span class="dws-chip dws-chip-meta" id="live-meta">1280×720 · drone_fast</span>
+                        <span class="dws-chip dws-chip-truth" id="inview-chip">in frame 0</span>
+                    </div>
+                    <div class="dws-legend" aria-hidden="true">
+                        <span><i class="dws-swatch dws-swatch-fast"></i>720p fast scan</span>
+                        <span><i class="dws-swatch dws-swatch-hires"></i>high-res capture</span>
+                    </div>
+                    <div class="dws-overlay" id="loading-overlay">
+                        <div class="dws-spinner" aria-hidden="true"></div>
+                        <p class="dws-overlay-title" id="loading-title">Preparing the warehouse…</p>
+                        <p class="dws-overlay-text" id="loading-text">Generating barcode labels</p>
+                        <div class="dws-progress" role="progressbar" aria-label="Loading progress" aria-valuemin="0"
+                            aria-valuemax="100" aria-valuenow="0" id="loading-progress"><span id="loading-bar"></span></div>
+                    </div>
+                    <div class="dws-overlay dws-overlay-error" id="error-overlay" hidden>
+                        <p class="dws-overlay-title">The simulator could not start</p>
+                        <p class="dws-overlay-text" id="error-text"></p>
+                        <button class="dws-btn dws-btn-secondary" id="retry-button" type="button">Try again</button>
+                    </div>
+                </div>
+
+                <div class="dws-toolbar">
+                    <button class="dws-btn dws-btn-secondary" id="toggle-button" type="button" aria-pressed="false">
+                        <svg class="dws-icon-pause" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                            <path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="2.2"
+                                stroke-linecap="round" />
+                        </svg>
+                        <svg class="dws-icon-play" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                            <path d="M8 5l11 7-11 7z" fill="currentColor" />
+                        </svg>
+                        <span id="toggle-label">Pause flight</span>
+                    </button>
+                    <button class="dws-btn dws-btn-ghost" id="restart-button" type="button">Restart flight</button>
+                    <div class="dws-capture-group">
+                        <button class="dws-btn dws-btn-primary" id="capture-button" type="button" disabled>
+                            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                                <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l.9-1.5h5.8l.9 1.5h2.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"
+                                    fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                                <circle cx="12" cy="12.5" r="3" fill="none" stroke="currentColor" stroke-width="1.8" />
+                            </svg>
+                            <span id="capture-label">Capture 2560×1440</span>
+                        </button>
+                        <label class="dws-select-wrap">
+                            <span class="dws-sr-only">Capture resolution</span>
+                            <select id="resolution-select" class="dws-select" aria-label="Capture resolution">
+                                <option value="2560x1440" selected>Still 2560×1440 · 4×</option>
+                                <option value="3840x2160">Still 3840×2160 · 9×</option>
+                            </select>
+                        </label>
+                    </div>
+                    <button class="dws-btn dws-btn-secondary dws-btn-end" id="copy-button" type="button" disabled>
+                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                            <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor"
+                                stroke-width="1.8" />
+                            <path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" />
+                        </svg>
+                        <span id="copy-label">Copy parameters</span>
+                    </button>
+                </div>
+
+                <div class="dws-modes">
+                    <article class="dws-mode dws-mode-fast" aria-live="polite">
+                        <header class="dws-mode-head">
+                            <span class="dws-mode-tag">A</span>
+                            <div class="dws-mode-title">
+                                <h2>On-device fast scan</h2>
+                                <p id="fast-caption">1280×720 frames</p>
+                            </div>
+                            <span class="dws-pill dws-pill-fast" id="fast-pill">running</span>
+                        </header>
+                        <div class="dws-score">
+                            <span class="dws-score-big" id="fast-count">–</span>
+                            <span class="dws-score-of">of <strong id="fast-inframe">–</strong> in frame</span>
+                        </div>
+                        <dl class="dws-metrics">
+                            <div>
+                                <dt>Decode latency</dt>
+                                <dd id="fast-ms">–</dd>
+                            </div>
+                            <div>
+                                <dt>Rolling average</dt>
+                                <dd id="fast-avg">–</dd>
+                            </div>
+                        </dl>
+                        <p class="dws-template-note">Code 128, QR, Data Matrix · 2 localization modes · 1 deblur mode ·
+                            no scale-up</p>
+                    </article>
+
+                    <article class="dws-mode dws-mode-hires" aria-live="polite">
+                        <header class="dws-mode-head">
+                            <span class="dws-mode-tag">B</span>
+                            <div class="dws-mode-title">
+                                <h2>Server high-res capture</h2>
+                                <p id="hires-dim">2560×1440 still on demand</p>
+                            </div>
+                            <span class="dws-pill dws-pill-hires" id="hires-pill">idle</span>
+                        </header>
+                        <div class="dws-score">
+                            <span class="dws-score-big" id="hires-count">–</span>
+                            <span class="dws-score-of">of <strong id="hires-inframe">–</strong> in frame</span>
+                        </div>
+                        <dl class="dws-metrics">
+                            <div>
+                                <dt>Decode latency</dt>
+                                <dd id="hires-ms">–</dd>
+                            </div>
+                            <div>
+                                <dt>vs 720p, same pose</dt>
+                                <dd id="hires-delta">–</dd>
+                            </div>
+                        </dl>
+                        <p class="dws-template-note">Code 128, QR, Data Matrix · 4 localization modes · 5 deblur modes ·
+                            scale-up · 3 enhancement modes</p>
+                    </article>
+                </div>
+            </section>
+
+            <aside class="dws-panel" aria-label="Controls and results">
+                <section class="dws-card">
+                    <h2>Flight controls</h2>
+                    <div class="dws-control">
+                        <div class="dws-control-head">
+                            <label for="speed-range">Cruise speed</label>
+                            <output id="speed-value" for="speed-range">0.35 m/s</output>
+                        </div>
+                        <input type="range" id="speed-range" min="0" max="1.6" step="0.05" value="0.35">
+                        <p class="dws-hint">Drives the motion-blur length like a real 1/125 s shutter.</p>
+                    </div>
+                    <div class="dws-control">
+                        <div class="dws-control-head">
+                            <label for="standoff-range">Stand-off distance</label>
+                            <output id="standoff-value" for="standoff-range">1.95 m</output>
+                        </div>
+                        <input type="range" id="standoff-range" min="1.15" max="3.05" step="0.05" value="1.95">
+                        <p class="dws-hint">Further away puts more labels in frame but fewer pixels on every module.</p>
+                    </div>
+                    <div class="dws-control">
+                        <div class="dws-control-head">
+                            <label for="glare-range">Shrink-wrap glare</label>
+                            <output id="glare-value" for="glare-range">55%</output>
+                        </div>
+                        <input type="range" id="glare-range" min="0" max="100" step="1" value="55">
+                        <p class="dws-hint">Clearcoat film plus the drone's spot light: the highlight sweeps as it flies.</p>
+                    </div>
+                </section>
+
+                <section class="dws-card">
+                    <div class="dws-card-head">
+                        <h2>Camera</h2>
+                        <button type="button" class="dws-link-btn dws-reset-view" id="reset-view">Reset view</button>
+                    </div>
+                    <div class="dws-control">
+                        <div class="dws-control-head">
+                            <label for="live-resolution-select">Live camera resolution</label>
+                        </div>
+                        <select id="live-resolution-select" class="dws-select dws-select-block"
+                            aria-label="Live camera resolution">
+                            <option value="640x360">640×360 · 0.23 MP</option>
+                            <option value="1280x720" selected>1280×720 · 0.92 MP</option>
+                            <option value="1920x1080">1920×1080 · 2.07 MP</option>
+                        </select>
+                        <p class="dws-hint">Frame size for the on-device fast scan.</p>
+                    </div>
+                    <div class="dws-control">
+                        <div class="dws-control-head">
+                            <label for="height-range">Camera height</label>
+                            <output id="height-value" for="height-range">1.32 m</output>
+                        </div>
+                        <input type="range" id="height-range" min="0.65" max="2.35" step="0.01" value="1.32">
+                    </div>
+                    <div class="dws-control">
+                        <div class="dws-control-head">
+                            <label for="yaw-range">Pan along the aisle</label>
+                            <output id="yaw-value" for="yaw-range">+16°</output>
+                        </div>
+                        <input type="range" id="yaw-range" min="-40" max="40" step="1" value="16">
+                    </div>
+                    <div class="dws-control">
+                        <div class="dws-control-head">
+                            <label for="pitch-range">Tilt up / down</label>
+                            <output id="pitch-value" for="pitch-range">0°</output>
+                        </div>
+                        <input type="range" id="pitch-range" min="-25" max="25" step="1" value="0">
+                    </div>
+                    <p class="dws-hint">Or drag inside the 3D view to pan and tilt. Lower the camera for pallet tags, raise
+                        it for the top tier.</p>
+                </section>
+
+            </aside>
+
+            <section class="dws-card dws-card-log dws-log-row" aria-label="Barcodes read">
+                <header class="dws-log-head">
+                    <h2>Barcodes read</h2>
+                    <div class="dws-log-tools">
+                        <span class="dws-count" id="unique-count">0 unique</span>
+                        <button type="button" class="dws-link-btn" id="clear-log" hidden>Clear list</button>
+                    </div>
+                </header>
+                <p class="dws-empty" id="log-empty">Nothing decoded yet. The fast pass starts as soon as the engine
+                    is ready.</p>
+                <ul class="dws-log" id="scan-log" aria-label="Unique barcodes read in this session"></ul>
+            </section>
+        </main>
+
+        <footer class="demo-footer">
+            <p>
+                Built with
+                <a href="https://www.dynamsoft.com/barcode-reader/overview/">Dynamsoft Barcode Reader</a>,
+                <a href="https://threejs.org/">Three.js</a> and
+                <a href="https://github.com/metafloor/bwip-js">bwip-js</a>.
+                The hosted demo runs on a Codepool license bound to dynamsoft.com; this copy falls back to the
+                SDK's public trial key on any other host, so add your own license for production use.
+                <a href="https://www.dynamsoft.com/codepool/warehouse-drone-barcode-scanning-architecture.html">Read
+                    the tutorial</a>
+            </p>
+        </footer>
+    </div>
+
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js"
+      }
+    }
+    </script>
+    <!-- Barcode encoder used to generate the labels in the 3D scene -->
+    <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js-min.js"></script>
+    <!-- Dynamsoft Barcode Reader 11.6 bundle (DBR + Capture Vision router) -->
+    <script src="https://cdn.jsdelivr.net/npm/dynamsoft-barcode-reader-bundle@11.6.6000/dist/dbr.bundle.js"></script>
+    <script src="sdk.js?v=20261223c"></script>
+    <script type="module" src="app.js?v=20261223c"
+        onerror="(function(){var o=document.getElementById('error-overlay');if(!o)return;document.getElementById('error-text').textContent='The simulator scripts could not be downloaded (Three.js or the barcode engine). Check your connection and reload the page.';document.getElementById('loading-overlay').hidden=true;o.hidden=false;})()"></script>
+</body>
+
+</html>

@@ -49,8 +49,10 @@ This repository contains **JavaScript** examples demonstrating how to use [Dynam
 - [Scan to PDF (Vue)](examples/Vue-Scan-to-PDF) — capture pages and export a PDF in Vue
 - [Vanilla JS Barcode Reader Demos](examples/Vanilla-JS-Barcode-Reader-Demos) — auto-zoom and EAN/UPC add-on demos
 - [vCard QR Code Scanner](examples/vcard-qr-code-scanner) — generate and read contact QR codes
+- [Warehouse Drone Barcode Simulator](https://www.dynamsoft.com/codepool/demos/warehouse-drone-barcode-simulator/) — a 3D rack aisle comparing a live on-device scan with a high-resolution still capture on the same pose: [examples/warehouse-drone-barcode-simulator](examples/warehouse-drone-barcode-simulator)
 
 ## Blog
+- [Warehouse Drone Barcode Scanning: Architectures, Protocols and a 3D Simulator](https://www.dynamsoft.com/codepool/warehouse-drone-barcode-scanning-architecture.html)
 - [How to Use WebGL to Accelerate Web Barcode and QR Code Decoding Speed](https://www.dynamsoft.com/codepool/webgl-accelerate-web-barcode-decoding-speed.html)
 - [Build a Barcode Scanner Using JavaScript and HTML5](https://www.dynamsoft.com/codepool/html5-barcode-reader-javascript-webassembly.html)
 - [Reading Driver’s License Information from PDF417 in JavaScript](https://www.dynamsoft.com/codepool/javascript-driver-license-pdf417-web.html)
