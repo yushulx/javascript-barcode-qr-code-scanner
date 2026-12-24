@@ -38,6 +38,16 @@ Built with Three.js, bwip-js and Dynamsoft Barcode Reader 11.6 WebAssembly.
 - **Fullscreen** — the expand button in the top-right corner of the 3D view
   puts the whole app (viewport, toolbar, controls, scorecards and read list)
   into browser fullscreen; the same button or Esc exits.
+- **Export frame** — the download button beside fullscreen pauses the flight
+  and saves the current live frame as PNG at the selected live resolution:
+  the exact image the fast template decodes (motion blur and glare included,
+  no HUD overlay), with the pose and timestamp in the file name.
+- **Template export / import** — each scorecard has Export and Import buttons
+  for its own DBR template (`drone_fast.template.json`,
+  `drone_hires.template.json`). Edit timeout, threads, formats, localization,
+  deblur, enhancement or scale-up parameters and import the file back; only
+  that template is replaced, the other pipeline stays active, invalid files
+  are rejected with a toast, and a successful import rescans the current pose.
 - **Copy parameters** — exports the current setup as JSON: resolutions,
   exposures, height, pan, tilt, stand-off, cruise speed, position, glare and
   the two template names.

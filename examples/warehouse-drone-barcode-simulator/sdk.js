@@ -46,6 +46,7 @@
 
   var router = null;
   var initPromise = null;
+  var currentSettings = null;
 
   /* ------------------------------------------------------------------ licence */
 
@@ -218,7 +219,8 @@
       if (!base || !base.CaptureVisionTemplates || !base.BarcodeReaderTaskSettingOptions) {
         throw new Error('The bundle did not return the ' + BASE_PRESET + ' template this demo derives from.');
       }
-      var info = await instance.initSettings(JSON.stringify(buildSettingsDocument(base)));
+      var settingsDoc = buildSettingsDocument(base);
+      var info = await instance.initSettings(JSON.stringify(settingsDoc));
       if (info && info.errorCode) {
         throw new Error('The barcode templates were rejected: [' + info.errorCode + '] ' + (info.errorString || ''));
       }
@@ -227,6 +229,7 @@
         throw new Error('The custom templates did not survive initSettings().');
       }
 
+      currentSettings = settingsDoc;
       router = instance;
       if (window.DemoAnalytics) window.DemoAnalytics.ready(performance.now() - started);
       return router;
@@ -236,6 +239,182 @@
       throw error;
     });
     return initPromise;
+  }
+
+
+  /* --------------------------------------------------- template export / import */
+
+  function findEntryByName(list, name) {
+    var items = Array.isArray(list) ? list : [];
+    for (var i = 0; i < items.length; i += 1) {
+      if (items[i] && items[i].Name === name) return items[i];
+    }
+    return null;
+  }
+
+  /*
+   * Pulls one template and every entry it references out of a Capture Vision
+   * settings document: template -> ROI(s) -> task(s) -> image parameter(s),
+   * plus any barcode format specifications the task names.
+   */
+  function collectTemplateParts(doc, name) {
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
+      throw new Error('The template file must be a JSON object.');
+    }
+    var templates = Array.isArray(doc.CaptureVisionTemplates) ? doc.CaptureVisionTemplates : [];
+    var template = findEntryByName(templates, name);
+    if (!template) {
+      var found = templates.map(function (item) { return item && item.Name; }).filter(Boolean).join(', ');
+      throw new Error('Expected a template named "' + name + '"' + (found ? ' (found: ' + found + ')' : '') + '.');
+    }
+    var roiNames = Array.isArray(template.ImageROIProcessingNameArray) ? template.ImageROIProcessingNameArray : [];
+    if (!roiNames.length) throw new Error('Template "' + name + '" has no ImageROIProcessingNameArray.');
+    var rois = [];
+    var tasks = [];
+    var imageParameters = [];
+    var formatSpecs = [];
+
+    function pushUnique(list, entry) {
+      for (var j = 0; j < list.length; j += 1) {
+        if (list[j].Name === entry.Name) return;
+      }
+      list.push(entry);
+    }
+
+    roiNames.forEach(function (roiName) {
+      var roi = findEntryByName(doc.TargetROIDefOptions, roiName);
+      if (!roi) throw new Error('Template "' + name + '" references missing ROI definition "' + roiName + '".');
+      pushUnique(rois, roi);
+      var taskNames = Array.isArray(roi.TaskSettingNameArray) ? roi.TaskSettingNameArray : [];
+      taskNames.forEach(function (taskName) {
+        var task = findEntryByName(doc.BarcodeReaderTaskSettingOptions, taskName);
+        if (!task) throw new Error('ROI "' + roiName + '" references missing task setting "' + taskName + '".');
+        pushUnique(tasks, task);
+        (Array.isArray(task.SectionArray) ? task.SectionArray : []).forEach(function (section) {
+          if (!section || !section.ImageParameterName) return;
+          var ip = findEntryByName(doc.ImageParameterOptions, section.ImageParameterName);
+          if (!ip) throw new Error('Task "' + taskName + '" references missing image parameter "' + section.ImageParameterName + '".');
+          pushUnique(imageParameters, ip);
+        });
+        (Array.isArray(task.BarcodeFormatSpecificationNameArray) ? task.BarcodeFormatSpecificationNameArray : []).forEach(function (specName) {
+          var spec = findEntryByName(doc.BarcodeFormatSpecificationOptions, specName);
+          if (!spec) throw new Error('Task "' + taskName + '" references missing barcode format specification "' + specName + '".');
+          pushUnique(formatSpecs, spec);
+        });
+      });
+    });
+    if (!tasks.length) throw new Error('Template "' + name + '" has no task setting.');
+    if (!imageParameters.length) throw new Error('Template "' + name + '" has no image parameter.');
+    return { template: template, rois: rois, tasks: tasks, imageParameters: imageParameters, formatSpecs: formatSpecs };
+  }
+
+  /* One self-contained settings document for a single template. It can be
+     edited and imported back, and is also valid on its own for DBR. */
+  function exportTemplate(name) {
+    if (!currentSettings) throw new Error('The templates have not been initialised yet.');
+    var parts = collectTemplateParts(currentSettings, name);
+    var doc = { Version: currentSettings.Version };
+    if (currentSettings.GlobalParameter !== undefined) doc.GlobalParameter = clone(currentSettings.GlobalParameter);
+    if (currentSettings.CaptureVisionModelOptions !== undefined) doc.CaptureVisionModelOptions = clone(currentSettings.CaptureVisionModelOptions);
+    doc.BarcodeFormatSpecificationOptions = clone(parts.formatSpecs);
+    doc.CaptureVisionTemplates = [clone(parts.template)];
+    doc.TargetROIDefOptions = clone(parts.rois);
+    doc.BarcodeReaderTaskSettingOptions = clone(parts.tasks);
+    doc.ImageParameterOptions = clone(parts.imageParameters);
+    return doc;
+  }
+
+  /*
+   * Replaces one template (and only the entries it references) inside the live
+   * settings, then applies both templates with a single initSettings() call.
+   * If the SDK rejects the document the previous settings are restored.
+   */
+  async function importTemplate(name, input) {
+    var instance = await init();
+    if (!currentSettings) throw new Error('The templates have not been initialised yet.');
+    var doc = input;
+    if (typeof input === 'string') {
+      try {
+        doc = JSON.parse(input);
+      } catch (error) {
+        throw new Error('The template file is not valid JSON.');
+      }
+    }
+    var oldDoc = currentSettings;
+    var parts = collectTemplateParts(doc, name);
+    var newDoc = clone(oldDoc);
+    if (doc.Version !== undefined) newDoc.Version = doc.Version;
+    if (doc.GlobalParameter !== undefined) newDoc.GlobalParameter = clone(doc.GlobalParameter);
+    if (doc.CaptureVisionModelOptions !== undefined) newDoc.CaptureVisionModelOptions = clone(doc.CaptureVisionModelOptions);
+
+    var oldTemplate = findEntryByName(newDoc.CaptureVisionTemplates, name);
+    if (!oldTemplate) throw new Error('The current settings are missing template "' + name + '".');
+    var oldRoiNames = Array.isArray(oldTemplate.ImageROIProcessingNameArray) ? oldTemplate.ImageROIProcessingNameArray : [];
+    var oldRois = (newDoc.TargetROIDefOptions || []).filter(function (entry) {
+      return entry && oldRoiNames.indexOf(entry.Name) !== -1;
+    });
+    var oldTaskNames = [];
+    oldRois.forEach(function (roi) {
+      (roi.TaskSettingNameArray || []).forEach(function (taskName) {
+        if (oldTaskNames.indexOf(taskName) === -1) oldTaskNames.push(taskName);
+      });
+    });
+    var oldTasks = (newDoc.BarcodeReaderTaskSettingOptions || []).filter(function (entry) {
+      return entry && oldTaskNames.indexOf(entry.Name) !== -1;
+    });
+    var oldIpNames = [];
+    var oldSpecNames = [];
+    oldTasks.forEach(function (task) {
+      (task.SectionArray || []).forEach(function (section) {
+        if (section && section.ImageParameterName && oldIpNames.indexOf(section.ImageParameterName) === -1) {
+          oldIpNames.push(section.ImageParameterName);
+        }
+      });
+      (task.BarcodeFormatSpecificationNameArray || []).forEach(function (specName) {
+        if (oldSpecNames.indexOf(specName) === -1) oldSpecNames.push(specName);
+      });
+    });
+
+    function mergeSection(key, removedNames, incoming, kind) {
+      var current = Array.isArray(newDoc[key]) ? newDoc[key] : [];
+      incoming.forEach(function (entry) {
+        var clash = current.some(function (existing) {
+          return existing && existing.Name === entry.Name && removedNames.indexOf(existing.Name) === -1;
+        });
+        if (clash) throw new Error('Imported ' + kind + ' "' + entry.Name + '" conflicts with an existing entry.');
+      });
+      newDoc[key] = current.filter(function (entry) {
+        return !entry || removedNames.indexOf(entry.Name) === -1;
+      }).concat(clone(incoming));
+    }
+
+    newDoc.CaptureVisionTemplates = (newDoc.CaptureVisionTemplates || []).filter(function (entry) {
+      return !entry || entry.Name !== name;
+    }).concat([clone(parts.template)]);
+    mergeSection('TargetROIDefOptions', oldRoiNames, parts.rois, 'ROI definition');
+    mergeSection('BarcodeReaderTaskSettingOptions', oldTaskNames, parts.tasks, 'task setting');
+    mergeSection('ImageParameterOptions', oldIpNames, parts.imageParameters, 'image parameter');
+    mergeSection('BarcodeFormatSpecificationOptions', oldSpecNames, parts.formatSpecs, 'barcode format specification');
+
+    try {
+      var info = await instance.initSettings(JSON.stringify(newDoc));
+      if (info && info.errorCode) {
+        throw new Error('[' + info.errorCode + '] ' + (info.errorString || 'The template was rejected.'));
+      }
+      var names = await instance.getTemplateNames();
+      if (names.indexOf(FAST_TEMPLATE) === -1 || names.indexOf(HIRES_TEMPLATE) === -1) {
+        throw new Error('Both templates must remain defined after the import.');
+      }
+    } catch (error) {
+      try {
+        await instance.initSettings(JSON.stringify(oldDoc));
+      } catch (restoreError) {
+        /* keep the original error */
+      }
+      throw error;
+    }
+    currentSettings = newDoc;
+    return { template: name };
   }
 
   /* ------------------------------------------------------------------ capture */
@@ -312,6 +491,8 @@
     HIRES_TEMPLATE: HIRES_TEMPLATE,
     init: init,
     warmUp: warmUp,
-    capture: capture
+    capture: capture,
+    exportTemplate: exportTemplate,
+    importTemplate: importTemplate
   };
 })();

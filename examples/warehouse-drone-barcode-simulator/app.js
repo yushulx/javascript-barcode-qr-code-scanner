@@ -106,7 +106,15 @@ const dom = {
   uniqueCount: $('unique-count'),
   logEmpty: $('log-empty'),
   clearLog: $('clear-log'),
-  fullscreenButton: $('fullscreen-button')
+  fullscreenButton: $('fullscreen-button'),
+  exportFrameButton: $('export-frame-button'),
+  toast: $('toast'),
+  fastTemplateExport: $('fast-template-export'),
+  fastTemplateImport: $('fast-template-import'),
+  fastTemplateFile: $('fast-template-file'),
+  hiresTemplateExport: $('hires-template-export'),
+  hiresTemplateImport: $('hires-template-import'),
+  hiresTemplateFile: $('hires-template-file')
 };
 
 const frameCanvas = document.createElement('canvas');
@@ -119,6 +127,7 @@ const state = {
   playing: true,
   capturing: false,
   fastBusy: false,
+  templateBusy: false,
   hasScanError: false,
   fast: {
     count: 0,
@@ -178,6 +187,38 @@ function setCaptureBusy(busy) {
   } else {
     updateCaptureLabel();
   }
+  syncActionButtons();
+}
+
+function syncActionButtons() {
+  const disabled = !state.ready || state.capturing || state.templateBusy;
+  dom.exportFrameButton.disabled = disabled;
+  dom.fastTemplateExport.disabled = disabled;
+  dom.fastTemplateImport.disabled = disabled;
+  dom.hiresTemplateExport.disabled = disabled;
+  dom.hiresTemplateImport.disabled = disabled;
+}
+
+let toastTimer = null;
+
+function showToast(message, isError) {
+  dom.toast.textContent = message;
+  dom.toast.classList.toggle('is-error', Boolean(isError));
+  dom.toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { dom.toast.hidden = true; }, isError ? 4200 : 2400);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
 }
 
 function updateCaptureLabel() {
@@ -487,7 +528,7 @@ function waitForIdle() {
 }
 
 async function captureStill() {
-  if (!state.ready || state.capturing) return;
+  if (!state.ready || state.capturing || state.templateBusy) return;
   const resolution = CAPTURE_RESOLUTIONS[dom.resolutionSelect.value] || CAPTURE_RESOLUTIONS['2560x1440'];
   state.capturing = true;
   setCaptureBusy(true);
@@ -709,6 +750,93 @@ function showCopyFeedback(ok) {
   }, 1600);
 }
 
+function frameFilename() {
+  const s = scene.getState();
+  const now = new Date();
+  const pad = function (value) { return String(value).padStart(2, '0'); };
+  const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
+    + '-' + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
+  const z = (s.z >= 0 ? '+' : '-') + Math.abs(s.z).toFixed(2);
+  return 'drone-live-' + state.live.width + 'x' + state.live.height + '-z' + z + '-' + stamp + '.png';
+}
+
+async function exportFrame() {
+  if (!state.ready || state.capturing || state.templateBusy) return;
+  const wasPlaying = state.playing;
+  if (wasPlaying) setPlaying(false);
+  try {
+    await waitForIdle();
+    await runFastFrame(true);
+    const blob = await new Promise(function (resolve, reject) {
+      frameCanvas.toBlob(function (result) {
+        if (result) resolve(result);
+        else reject(new Error('The frame could not be encoded as PNG.'));
+      }, 'image/png');
+    });
+    downloadBlob(blob, frameFilename());
+    dom.exportFrameButton.classList.add('is-done');
+    setTimeout(function () { dom.exportFrameButton.classList.remove('is-done'); }, 1300);
+    showToast('Saved ' + state.live.label + ' live frame' + (wasPlaying ? ' · flight paused' : ''));
+    if (window.DemoAnalytics) {
+      window.DemoAnalytics.action('drone_export_frame', { width: state.live.width, height: state.live.height });
+    }
+  } catch (error) {
+    showToast('Frame export failed: ' + (error && error.message ? error.message : String(error)), true);
+  }
+}
+
+function exportTemplate(name) {
+  if (!state.ready || state.templateBusy) return;
+  try {
+    const doc = window.DroneSdk.exportTemplate(name);
+    downloadBlob(new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' }), name + '.template.json');
+    showToast('Exported ' + name + '.template.json');
+    if (window.DemoAnalytics) window.DemoAnalytics.action('drone_export_template', { template: name });
+  } catch (error) {
+    showToast('Template export failed: ' + (error && error.message ? error.message : String(error)), true);
+  }
+}
+
+function readFileText(file) {
+  if (file.text) return file.text();
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader();
+    reader.onload = function () { resolve(String(reader.result || '')); };
+    reader.onerror = function () { reject(new Error('Could not read the file.')); };
+    reader.readAsText(file);
+  });
+}
+
+async function importTemplateFromFile(name, file) {
+  if (!state.ready || state.templateBusy) return;
+  let doc;
+  try {
+    doc = JSON.parse(await readFileText(file));
+  } catch (error) {
+    showToast('Import failed: ' + name + ' file is not valid JSON', true);
+    return;
+  }
+  const wasPlaying = state.playing;
+  state.templateBusy = true;
+  syncActionButtons();
+  if (wasPlaying) setPlaying(false);
+  try {
+    await waitForIdle();
+    await window.DroneSdk.importTemplate(name, doc);
+    state.fast.boxes = [];
+    if (state.hires) state.hires.boxes = [];
+    await runFastFrame(true);
+    showToast('Imported ' + name + ' template');
+    if (window.DemoAnalytics) window.DemoAnalytics.action('drone_import_template', { template: name });
+  } catch (error) {
+    showToast('Import failed: ' + (error && error.message ? error.message : String(error)), true);
+  } finally {
+    state.templateBusy = false;
+    syncActionButtons();
+    if (wasPlaying && state.ready) setPlaying(true);
+  }
+}
+
 function setPlaying(playing) {
   state.playing = Boolean(playing);
   if (state.playing) invalidateOverlays();
@@ -763,7 +891,7 @@ function toggleFullscreen() {
 
 function bindControls() {
   dom.toggleButton.addEventListener('click', function () {
-    if (!state.ready || state.capturing) return;
+    if (!state.ready || state.capturing || state.templateBusy) return;
     setPlaying(!state.playing);
   });
 
@@ -849,6 +977,31 @@ function bindControls() {
 
   dom.retryButton.addEventListener('click', function () {
     boot();
+  });
+
+  dom.exportFrameButton.addEventListener('click', exportFrame);
+
+  dom.fastTemplateExport.addEventListener('click', function () {
+    exportTemplate(window.DroneSdk.FAST_TEMPLATE);
+  });
+  dom.hiresTemplateExport.addEventListener('click', function () {
+    exportTemplate(window.DroneSdk.HIRES_TEMPLATE);
+  });
+  dom.fastTemplateImport.addEventListener('click', function () {
+    dom.fastTemplateFile.click();
+  });
+  dom.hiresTemplateImport.addEventListener('click', function () {
+    dom.hiresTemplateFile.click();
+  });
+  dom.fastTemplateFile.addEventListener('change', function () {
+    const file = dom.fastTemplateFile.files && dom.fastTemplateFile.files[0];
+    dom.fastTemplateFile.value = '';
+    if (file) importTemplateFromFile(window.DroneSdk.FAST_TEMPLATE, file);
+  });
+  dom.hiresTemplateFile.addEventListener('change', function () {
+    const file = dom.hiresTemplateFile.files && dom.hiresTemplateFile.files[0];
+    dom.hiresTemplateFile.value = '';
+    if (file) importTemplateFromFile(window.DroneSdk.HIRES_TEMPLATE, file);
   });
 
   dom.fullscreenButton.addEventListener('click', toggleFullscreen);
@@ -958,7 +1111,9 @@ window.__droneSim = {
   getScene: function () { return scene; },
   isReady: function () { return state.ready; },
   toggleFullscreen: toggleFullscreen,
-  isFullscreen: function () { return fullscreenElement() === dom.app; }
+  isFullscreen: function () { return fullscreenElement() === dom.app; },
+  exportFrame: exportFrame,
+  exportTemplate: exportTemplate
 };
 
 requestAnimationFrame(animationFrame);
