@@ -15,7 +15,7 @@ import {
   DEFAULT_HEIGHT,
   DEFAULT_YAW,
   DEFAULT_PITCH
-} from './drone-scene.js?v=20261223c';
+} from './drone-scene.js?v=20261229a';
 
 /* The HUD draws every box in a virtual 1280x720 frame, whatever resolution the
    live camera or the still capture ran at. */

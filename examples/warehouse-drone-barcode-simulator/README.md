@@ -32,7 +32,7 @@ Built with Three.js, bwip-js and Dynamsoft Barcode Reader 11.6 WebAssembly.
   five deblur modes including deep analysis and the neural network decoder).
 - **Flight controls** — cruise speed (motion blur from a 1/125 s live exposure
   versus the 1/500 s still), stand-off distance (1.15–3.05 m), shrink-wrap
-  glare (clearcoat shell, camera spot light and a sheen band on the film).
+  glare (clearcoat shell, camera spot light and a sheen band on the film). Defaults are tuned for a readable first pass: 0.10 m/s cruise speed, 1.20 m stand-off, 20% glare, 1.30 m height, +4° pan and +2° tilt.
 - **Camera controls** — live camera resolution, camera height (0.65–2.35 m),
   pan and tilt; drag inside the 3D view to look around; Reset view.
 - **Fullscreen** — the expand button in the top-right corner of the 3D view

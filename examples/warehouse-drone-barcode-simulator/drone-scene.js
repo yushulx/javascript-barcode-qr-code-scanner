@@ -43,9 +43,15 @@ const DEFAULT_LIVE_H = 720;
 export const LIVE_EXPOSURE_SECONDS = 0.008;
 export const STILL_EXPOSURE_SECONDS = 0.002;
 
+/* Out-of-the-box patrol defaults favour a readable first pass: at 1.20 m the
+   123-module Code 128 rack labels get ~3 px per module, a small +4° pan keeps
+   labels close to frontal instead of foreshortened along the aisle, and 0.10 m/s
+   at 1/125 s is ~0.5 px of motion blur — below the 0.75 px blur cutoff in blitTo().
+   Dense 244-module GS1-128 pallet labels still exceed the fast template's 720p
+   budget; pushing speed, stand-off or glare shows where the live pass drops them. */
 export const STANDOFF_MIN = 1.15;
 export const STANDOFF_MAX = 3.05;
-export const DEFAULT_STANDOFF = 1.95;
+export const DEFAULT_STANDOFF = 1.2;
 
 /* Camera view, independent of the flight path: altitude, pan along the aisle
    (positive looks ahead toward -z) and tilt (positive looks up). */
@@ -55,15 +61,15 @@ export const VIEW_YAW_MIN = -40;
 export const VIEW_YAW_MAX = 40;
 export const VIEW_PITCH_MIN = -25;
 export const VIEW_PITCH_MAX = 25;
-export const DEFAULT_HEIGHT = 1.32;
-export const DEFAULT_YAW = 16;
-export const DEFAULT_PITCH = 0;
+export const DEFAULT_HEIGHT = 1.3;
+export const DEFAULT_YAW = 4;
+export const DEFAULT_PITCH = 2;
 export const SPEED_MIN = 0;
 export const SPEED_MAX = 1.6;
-export const DEFAULT_SPEED = 0.35;
+export const DEFAULT_SPEED = 0.1;
 export const GLARE_MIN = 0;
 export const GLARE_MAX = 100;
-export const DEFAULT_GLARE = 55;
+export const DEFAULT_GLARE = 20;
 
 /* ---------------------------------------------------------------- geometry */
 
