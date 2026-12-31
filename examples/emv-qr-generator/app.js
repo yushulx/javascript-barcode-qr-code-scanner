@@ -3,8 +3,8 @@
  *
  * The form collects merchant and transaction fields, emv-model.js assembles
  * them into an EMVCo merchant-presented TLV payload with its CRC-16 checksum,
- * and bwip-js renders the symbol at error-correction level M. All of that is
- * local: no license, no SDK, no network beyond fonts and the bwip-js script.
+ * and SymbolGen renders the symbol at error-correction level M. All of that is
+ * local: no license, no SDK, no network beyond fonts and the SymbolGen script.
  *
  * On demand — the "Verify it scans" button — Dynamsoft Barcode Reader
  * activates and decodes the rendered image, and the result is compared
@@ -278,21 +278,19 @@ function updateAmountVisibility() {
    survives roughly 15% damage, which is what makes a payment code readable
    from a screen at an angle.
 
-   backgroundcolor is not cosmetic: without it bwip-js leaves the background
-   TRANSPARENT. On the page that looks fine (the white page shows through),
-   but toDataURL keeps the alpha channel and a decoder composites transparent
-   onto black — the whole symbol reads as one dark rectangle and decodes to
-   nothing. White here is what makes the round trip below possible. */
+   backgroundcolor is set explicitly so exported PNGs always keep an opaque
+   white background behind the symbol — decoders composite transparent areas
+   onto black, which makes a whole symbol read as one dark rectangle. */
 function renderQr(payload) {
-    var scale = 6;
-    var padding = 12;
+    var scale = 12;
+    var padding = 6;
 
-    var ok = bwipjs.toCanvas(els.canvas, {
-        bcid: 'qrcode',
+    var ok = window.SymbolGen.toCanvas(els.canvas, {
+        symbology: 'qrcode',
         text: payload,
         scale: scale,
         padding: padding,
-        eclevel: 'M',
+        ecLevel: 'M',
         backgroundcolor: 'FFFFFF',
         includetext: false
     });
@@ -409,7 +407,7 @@ function span(className, text) {
    The round trip — on demand
 
    The generator's job is to build a payload and render it; that happens
-   locally and needs nothing but bwip-js. Decoding the symbol back is how the
+   locally and needs nothing but SymbolGen. Decoding the symbol back is how the
    page PROVES the payload scans, but Dynamsoft Barcode Reader belongs to the
    scanner side of this pair, so it is activated lazily: nothing loads, no
    license is touched, and no trial dialog appears until the visitor clicks
@@ -800,7 +798,7 @@ async function bootstrap() {
     /* Render immediately from the dynamic preset: it carries the amount and
        the additional-data template, so the tag table below shows every
        mechanism the format has. No SDK handshake, no license, no network
-       dependency beyond fonts and bwip-js — the payload is built and the
+       dependency beyond fonts and SymbolGen — the payload is built and the
        symbol is drawn before anything else happens. */
     var defaultPreset = emv.presets.find(function (p) { return p.id === 'dynamic-usd'; })
         || emv.presets[0];

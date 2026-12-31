@@ -22,8 +22,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="styles.css">
-    <!-- Barcode encoder (bwip-js / BWIPP) — the only third-party dependency -->
-    <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js.min.js"></script>
+    <!-- Barcode encoder (SymbolGen) — the only third-party dependency -->
+    <script src="./vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
     <!-- GS1 payload model: AI catalogue, validation, HRI, expected parse -->
     <script src="gs1-payload.js"></script>
 
@@ -269,9 +269,9 @@
                 <p>
                     This page builds a <strong>well-formed GS1 element string and encodes it</strong>.
                     Everything about the payload — the AI table, the length rules, the mod-10 check digits,
-                    the FNC1 placement — is implemented locally, and the symbologies come from
-                    <a href="https://github.com/metafloor/bwip-js">bwip-js</a> (the JavaScript port of
-                    BWIPP), loaded from a CDN. Nothing is uploaded and no SDK licence is involved.
+                    the FNC1 placement — is implemented locally, and the symbols are encoded by
+                    <a href="https://github.com/yushulx/symbolgen">SymbolGen</a> (Rust compiled to
+                    WebAssembly), loaded from this folder. Nothing is uploaded and no SDK licence is involved.
                 </p>
                 <p>
                     The GS1 AI table is the part that decides whether a scan is read correctly, and it is
@@ -291,9 +291,9 @@
                     web page at all.
                 </p>
                 <p class="hint">
-                    Two limits worth knowing. GS1 Composite (a DataBar linear part plus a 2D part) is not
-                    offered — bwip-js has no composite encoder, and a composite is anyway two symbols that
-                    a reader must associate. And DataBar Limited, ITF-14 and EAN-13 encode the GTIN and
+                    Two limits worth knowing. GS1 Composite (a linear GS1-128, DataBar, EAN or UPC part
+                    plus a 2D component) is supported by the SymbolGen encoder API, but this page's builder
+                    does not assemble composite payloads yet. And DataBar Limited, ITF-14 and EAN-13 encode the GTIN and
                     nothing else; if the payload needs a batch or a date, the page says so instead of
                     silently dropping it.
                 </p>
@@ -318,7 +318,7 @@
             <div class="footer-links">
                 <span>
                     Built with plain JavaScript and
-                    <a href="https://github.com/metafloor/bwip-js" data-demo-cta="bwip-js">bwip-js</a>. Read the
+                    <a href="https://github.com/yushulx/symbolgen" data-demo-cta="symbolgen">SymbolGen</a>. Read the
                     symbols back with
                     <a href="https://www.dynamsoft.com/barcode-reader/overview/"
                         data-demo-cta="barcode-reader">Dynamsoft Barcode Reader</a>.

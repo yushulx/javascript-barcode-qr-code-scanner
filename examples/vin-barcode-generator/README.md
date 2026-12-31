@@ -27,8 +27,8 @@ python -m http.server 8080
 ```
 
 Open **http://localhost:8080/** in a modern browser. The only third-party
-dependency is [bwip-js](https://github.com/metafloor/bwip-js), loaded from a
-CDN; everything else is plain HTML, CSS and JavaScript with no build step.
+dependency is [SymbolGen](https://github.com/yushulx/symbolgen), bundled locally in
+`vendor/symbolgen/`; everything else is plain HTML, CSS and JavaScript with no build step.
 
 ## Project structure
 
@@ -37,6 +37,7 @@ vin-barcode-generator/
 ├── index.html      # page shell, standard/symbology controls, JSON-LD
 ├── app.js          # presets, validation, rendering, PNG export
 ├── vin-model.js    # shared VIN model (UMD): check digit, year codes, regions
+├── vendor/symbolgen/  # SymbolGen browser build (global script + WebAssembly)
 └── styles.css
 ```
 

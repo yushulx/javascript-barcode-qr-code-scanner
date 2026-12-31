@@ -1,7 +1,7 @@
 /*
  * Barcode & QR Code Generator — symbology table, grid layout and PNG export.
  *
- * Every symbol is produced by bwip-js (https://github.com/metafloor/bwip-js),
+ * Every symbol is produced by SymbolGen (https://github.com/yushulx/symbolgen),
  * loaded from a CDN in index.html. This file collects the input, lays the
  * generated symbols out on an HTML5 canvas and exports the result. Everything
  * runs in the browser — no data is uploaded.
@@ -42,12 +42,12 @@
   /* ------------------------------------------------------------------ *
    * Symbology table
    *
-   * `scale` is the bwip-js module scale, tuned per symbology so every
+   * `scale` is the SymbolGen module scale, tuned per symbology so every
    * symbol lands in a comparable pixel range on the canvas (a MaxiCode is
    * a fixed 30x33 module grid, an EAN-13 is a long thin strip). `hint` is
    * the input rule shown under the form, `check` returns an error message
-   * for input bwip-js would reject and null when the text can be encoded
-   * as typed, and `options` carries extra bwip-js settings.
+   * for input SymbolGen would reject and null when the text can be encoded
+   * as typed, and `options` carries extra SymbolGen settings.
    * ------------------------------------------------------------------ */
 
   var SYMBOLOGIES = [
@@ -88,9 +88,17 @@
       id: 'ean13', label: 'EAN-13', kind: '1D', scale: 3,
       hint: 'Accepts 12 digits; the 13th digit is the check digit.',
       check: function (text) {
-        return /^\d{12,13}$/.test(text)
-          ? null
-          : 'EAN-13 encodes 12 digits plus a check digit — the 13th digit is calculated for you.';
+        if (!/^\d{12,13}$/.test(text)) {
+          return 'EAN-13 encodes 12 digits plus a check digit — the 13th digit is calculated for you.';
+        }
+        /* A 13-digit value is accepted only when its check digit is right.
+           SymbolGen rejects a wrong one, and a dataset built from it would carry
+           a ground truth one digit longer than the symbol. */
+        if (text.length === 13 && window.BarcodeStress
+          && text.charAt(12) !== window.BarcodeStress.ean13CheckDigit(text.slice(0, 12))) {
+          return "The 13th digit is not this number's check digit. Enter the first 12 digits and it is calculated.";
+        }
+        return null;
       },
       random: function () { return digits(12); }
     },
@@ -122,7 +130,7 @@
       hint: 'Accepts digits; a Mod-10 check digit is appended.',
       /* Readers expect the Mod-10 check digit on MSI, so append it — the
          symbol's human readable text stays the value as typed. */
-      options: { includecheck: true },
+      options: { includeCheck: true },
       check: function (text) {
         return /^\d+$/.test(text) ? null : 'MSI encodes digits only.';
       },
@@ -148,11 +156,116 @@
           : 'Codabar starts and stops with one of A, B, C or D — for example A1234567890B.';
       },
       random: function () { return 'A' + randomChars(10, '0123456789-$:/.+') + 'B'; }
+    },
+    {
+      id: 'ean8', label: 'EAN-8', kind: '1D', scale: 3,
+      hint: 'Accepts 7 digits; the 8th digit is the check digit.',
+      check: function (text) {
+        return /^\d{7}$/.test(text)
+          ? null
+          : 'EAN-8 takes 7 digits — the 8th check digit is calculated for you.';
+      },
+      random: function () { return digits(7); }
+    },
+    {
+      id: 'upca', label: 'UPC-A', kind: '1D', scale: 3,
+      hint: 'Accepts 11 digits; the 12th digit is the check digit.',
+      check: function (text) {
+        return /^\d{11}$/.test(text)
+          ? null
+          : 'UPC-A takes 11 digits — the 12th check digit is calculated for you.';
+      },
+      random: function () { return digits(11); }
+    },
+    {
+      id: 'itf14', label: 'ITF-14', kind: '1D', scale: 3,
+      hint: 'Accepts 13 digits; the 14th digit is the check digit.',
+      check: function (text) {
+        return /^\d{13}$/.test(text)
+          ? null
+          : 'ITF-14 takes 13 digits — the 14th check digit is calculated for you.';
+      },
+      random: function () { return digits(13); }
+    },
+    {
+      id: 'code93', label: 'Code 93', kind: '1D', scale: 3,
+      hint: 'Accepts any ASCII text.',
+      random: function () { return 'Dynamsoft-' + digits(6); }
+    },
+    {
+      id: 'telepen', label: 'Telepen', kind: '1D', scale: 3,
+      hint: 'Accepts any ASCII text.',
+      random: function () { return 'Dynamsoft-' + digits(4); }
+    },
+    {
+      id: 'pharmacode2', label: 'Pharmacode 2-track', kind: '1D', scale: 3,
+      hint: 'Accepts a number from 4 to 64570080.',
+      check: function (text) {
+        var n = Number(text);
+        return Number.isInteger(n) && n >= 4 && n <= 64570080
+          ? null
+          : 'Pharmacode Two-Track encodes a single number between 4 and 64570080.';
+      },
+      random: function () { return String(randomInt(4, 64570080)); }
+    },
+    {
+      id: 'ean2', label: 'EAN-2 add-on', kind: '1D', scale: 3,
+      hint: 'Accepts exactly 2 digits.',
+      check: function (text) {
+        return /^\d{2}$/.test(text) ? null : 'The EAN-2 add-on encodes exactly 2 digits.';
+      },
+      random: function () { return digits(2); }
+    },
+    {
+      id: 'ean5', label: 'EAN-5 add-on', kind: '1D', scale: 3,
+      hint: 'Accepts exactly 5 digits.',
+      check: function (text) {
+        return /^\d{5}$/.test(text) ? null : 'The EAN-5 add-on encodes exactly 5 digits.';
+      },
+      random: function () { return digits(5); }
+    },
+    {
+      id: 'japanpost', label: 'Japan Post', kind: '1D', scale: 3, stress: false,
+      hint: 'Accepts 6 to 8 digits (7-digit postal code plus optional check digit).',
+      check: function (text) {
+        return /^\d{6,8}$/.test(text)
+          ? null
+          : 'Japan Post 4-state accepts 6 to 8 digits — a 7-digit postal code, with or without its check digit.';
+      },
+      random: function () { return digits(7); }
+    },
+    {
+      id: 'fim', label: 'FIM', kind: '1D', scale: 3, stress: false,
+      hint: 'Accepts one letter from A to E.',
+      check: function (text) {
+        return /^[A-E]$/.test(text)
+          ? null
+          : 'USPS FIM accepts a single letter: A, B, C, D or E.';
+      },
+      random: function () { return randomChars(1, 'ABCDE'); }
+    },
+    {
+      id: 'rmqr', label: 'rMQR', kind: '2D', scale: 4, stress: false,
+      hint: 'Accepts any text; rectangular Micro QR picks its size automatically.',
+      random: function () { return 'Dynamsoft-' + digits(6); }
+    },
+    {
+      id: 'hanxin', label: 'Han Xin', kind: '2D', scale: 4, stress: false,
+      hint: 'Accepts any text.',
+      random: function () { return 'Dynamsoft-' + digits(6); }
+    },
+    {
+      id: 'gridmatrix', label: 'Grid Matrix', kind: '2D', scale: 4, stress: false,
+      hint: 'Accepts any text.',
+      random: function () { return 'Dynamsoft-' + digits(6); }
     }
   ];
 
   var TYPES = {};
   SYMBOLOGIES.forEach(function (t) { TYPES[t.id] = t; });
+  /* The synthetic-data stress engine (SymbolGen Synth) implements the
+     original 13 symbologies; long-tail types are single-image only. */
+  var STRESS_TYPES = SYMBOLOGIES.filter(function (t) { return t.stress !== false; });
   /* Degradation rows by id, for labelling the engine's conditions. Filled once
      the engine has loaded — see initStress(). */
   TYPES.degradations = {};
@@ -189,7 +302,7 @@
   function encodeOnce(type, text, scale) {
     return new Promise(function (resolve, reject) {
       var canvas = document.createElement('canvas');
-      var options = { bcid: type.id, text: text, scale: scale };
+      var options = { symbology: type.id, text: text, scale: type.kind === '2D' && type.id !== 'pdf417' ? scale * 2 : scale };
       if (type.kind === '1D') {
         options.height = 10;            // mm — keep the bars from towering
         options.includetext = true;     // print the value under the bars
@@ -201,7 +314,7 @@
       }
       var pending;
       try {
-        pending = window.bwipjs.toCanvas(canvas, options);
+        pending = window.SymbolGen.toCanvas(canvas, options);
       } catch (error) {
         reject(error);
         return;
@@ -375,8 +488,8 @@
   }
 
   function generate(mode) {
-    if (!window.bwipjs) {
-      showError('The barcode encoder (bwip-js) could not be loaded. Check your connection and reload the page.');
+    if (!window.SymbolGen) {
+      showError('The barcode encoder (SymbolGen) could not be loaded. Check your connection and reload the page.');
       els.renderStatus.textContent = 'Encoder unavailable.';
       els.renderStatus.classList.add('is-error');
       return Promise.resolve(false);
@@ -385,7 +498,7 @@
     var job = buildCells(mode);
 
     /* Text-based modes are validated up front so a typing mistake shows a
-       readable message instead of a bwip-js exception. */
+       readable message instead of a SymbolGen exception. */
     if (mode === 'direct' || mode === 'internal') {
       var text = job.cells[0].text;
       var problem = text
@@ -427,7 +540,7 @@
     }).catch(function (error) {
       if (token !== renderToken) return false;
       console.error(error);
-      var message = (error && error.message ? error.message : String(error)).replace(/^bwipp\.[^#]*#\d+:\s*/, '');
+      var message = (error && error.message ? error.message : String(error));
       showError('That value cannot be encoded as ' + job.type.label + ': ' + message);
       els.renderStatus.textContent = job.type.label + ' could not be rendered.';
       els.renderStatus.classList.add('is-error');
@@ -509,7 +622,8 @@
 
   var STRESS_IDS = ['modeTabSingle', 'modeTabStress', 'mode_single', 'mode_stress',
     'stressPreset', 'stressPresetNote', 'stressSeed', 'stressSamples', 'stressSymbols',
-    'stressSymbology', 'stressDifficulty', 'degradeRows', 'stressBuildBtn', 'stressSeedBtn', 'stressResetBtn',
+    'stressSymbology', 'stressPayloadMode', 'stressPayload', 'stressPayloadNote',
+    'stressDifficulty', 'degradeRows', 'stressBuildBtn', 'stressSeedBtn', 'stressResetBtn',
     'stressProgress', 'stressProgressBar', 'stressProgressText', 'stressStatus', 'stressError',
     'stressCanvas', 'stressPrevBtn', 'stressNextBtn', 'stressCounter', 'stressSampleStatus',
     'stressExpected', 'stressApplied', 'stressZipBtn', 'stressJsonBtn', 'stressPngBtn',
@@ -553,7 +667,7 @@
     mixed.value = 'mixed';
     mixed.textContent = 'Mixed — a random symbology per symbol';
     els.stressSymbology.appendChild(mixed);
-    SYMBOLOGIES.forEach(function (type) {
+    STRESS_TYPES.forEach(function (type) {
       var option = document.createElement('option');
       option.value = type.id;
       option.textContent = type.label + ' only';
@@ -697,7 +811,7 @@
     stress.preset = PRESET_CUSTOM;
     els.stressPreset.value = PRESET_CUSTOM;
     els.stressPresetNote.textContent =
-      'Edited ranges — no longer the preset. Reload a preset to go back to a measured curve.';
+      'Custom ranges. Reload a preset to restore its values.';
   }
 
   function readRanges() {
@@ -718,14 +832,103 @@
   }
 
   function readStressSpec() {
+    var pinned = els.stressPayloadMode.value === 'pinned';
+    var payload = pinned ? els.stressPayload.value.trim() : '';
     return {
       seed: els.stressSeed.value.trim() || 'codepool',
       samples: parseInt(els.stressSamples.value, 10) || 8,
       symbols: parseInt(els.stressSymbols.value, 10) || 4,
       symbology: els.stressSymbology.value,
+      payload: payload,
+      /* Only a mixed set has a pool to narrow; a single symbology is checked
+         against the payload by payloadProblem() before a build starts. */
+      symbologies: pinned && els.stressSymbology.value === 'mixed'
+        ? acceptedTypes(payload).map(function (type) { return type.id; })
+        : null,
       difficulty: els.stressDifficulty.checked,
       degradations: readRanges()
     };
+  }
+
+  /* ---- payloads ---------------------------------------------------- */
+
+  /* A payload typed for one symbology is not automatically encodable in
+     another — EAN-13 wants digits, Code 39 has no lowercase — so the set of
+     symbologies that accept it is computed from the same `check` functions the
+     single-image form uses. A second copy of those rules would drift. */
+  function acceptedTypes(payload) {
+    return STRESS_TYPES.filter(function (type) {
+      return !type.check || !type.check(payload);
+    });
+  }
+
+  /* The expected value is what a decoder returns. For four symbologies that is
+     not the typed text, and pinning a payload puts the difference on every row
+     of the expected table, so it is worth saying out loud. */
+  var EXPECTED_NOTES = {
+    ean13: 'the check digit is appended',
+    msi: 'a Mod-10 digit is appended',
+    interleaved2of5: 'an odd digit count gains a leading zero',
+    rationalizedCodabar: 'the start and stop characters are stripped'
+  };
+
+  function payloadProblem() {
+    if (els.stressPayloadMode.value !== 'pinned') return null;
+    var payload = els.stressPayload.value.trim();
+    if (!payload) {
+      return 'Type the payload to repeat, or switch Payloads back to seeded random.';
+    }
+    var type = TYPES[els.stressSymbology.value];
+    if (type) {
+      var problem = type.check && type.check(payload);
+      if (problem) return problem + ' Edit the payload or pick a symbology that accepts it.';
+    }
+    if (!acceptedTypes(payload).length) {
+      return 'No symbology accepts this payload as typed.';
+    }
+    return null;
+  }
+
+  function updatePayloadNote() {
+    var pinned = els.stressPayloadMode.value === 'pinned';
+    els.stressPayload.disabled = !pinned;
+    var note = els.stressPayloadNote;
+    note.classList.remove('is-error');
+    if (!pinned) {
+      note.innerHTML = 'Every symbol gets its own seeded payload, so each expected value appears '
+        + 'once. Choose <em>One payload for every symbol</em> to hold the text fixed and let only '
+        + 'the conditions vary.';
+      return;
+    }
+    var payload = els.stressPayload.value.trim();
+    if (!payload) {
+      note.textContent = 'Type the text to repeat, or copy the one from Single image.';
+      return;
+    }
+    var type = TYPES[els.stressSymbology.value];
+    var problem = type ? (type.check && type.check(payload)) : null;
+    if (problem) {
+      note.textContent = problem + ' Edit the payload or pick a symbology that accepts it.';
+      note.classList.add('is-error');
+      return;
+    }
+    var expected = EXPECTED_NOTES[type ? type.id : ''];
+    var tail = expected ? ' The expected value is what a decoder returns, so ' + expected + '.' : '';
+    if (type) {
+      note.innerHTML = 'Every symbol encodes <code>' + escapeText(payload) + '</code> as '
+        + escapeText(type.label) + '.' + tail;
+      return;
+    }
+    var accepted = acceptedTypes(payload);
+    if (accepted.length === STRESS_TYPES.length) {
+      note.innerHTML = 'Every symbol encodes <code>' + escapeText(payload) + '</code>. '
+        + '<em>Mixed</em> draws from all ' + STRESS_TYPES.length + ' symbologies.';
+      return;
+    }
+    note.innerHTML = 'Every symbol encodes <code>' + escapeText(payload) + '</code>. '
+      + '<em>Mixed</em> draws only from the ' + accepted.length + ' of ' + STRESS_TYPES.length
+      + ' symbologies that accept this text: '
+      + escapeText(accepted.map(function (item) { return item.label; }).join(', ')) + '.';
   }
 
   /* ---- build ------------------------------------------------------- */
@@ -765,18 +968,17 @@
         + 'Reload the page and check the console if it keeps failing.');
       return Promise.resolve(false);
     }
-    if (!window.bwipjs) {
+    if (!window.SymbolGen) {
       showStressError(els.stressError,
-        'The barcode encoder (bwip-js) could not be loaded. Check your connection and reload the page.');
+        'The barcode encoder (SymbolGen) could not be loaded. Check your connection and reload the page.');
+      return Promise.resolve(false);
+    }
+    var problem = payloadProblem();
+    if (problem) {
+      showStressError(els.stressError, problem);
       return Promise.resolve(false);
     }
     var spec = engine.normalizeSpec(readStressSpec());
-    if (Object.keys(spec.degradations).length === 0) {
-      showStressError(els.stressError,
-        'Every degradation is switched off, so every image would be identical. Turn at least one on — '
-        + 'or use the Clean preset if you want the undegraded control group.');
-      return Promise.resolve(false);
-    }
 
     showStressError(els.stressError, null);
     showStressError(els.stressExportError, null);
@@ -790,9 +992,6 @@
       lastLabel = 'Rendering image ' + (index + 1) + ' of ' + total + '…';
       els.stressProgressText.textContent = lastLabel;
     }).then(function (data) {
-      if (data.samples.length === 0) {
-        throw new Error('No image survived the current settings — the crop removed every symbol.');
-      }
       data.samples.forEach(function (sample) {
         sample.preview = previewCanvas(sample.canvas, 420);
         sample.canvas = null;            // the blob holds the full-resolution image
@@ -815,6 +1014,7 @@
         barcodes: annotation.total_barcodes,
         symbols_per_image: spec.symbols,
         symbology: spec.symbology,
+        payload_mode: spec.payload ? 'pinned' : 'seeded',
         preset: stress.preset,
         degradations: Object.keys(spec.degradations).length
       });
@@ -822,8 +1022,7 @@
     }).catch(function (error) {
       console.error(error);
       setStressBusy(false);
-      var message = (error && error.message ? error.message : String(error))
-        .replace(/^bwipp\.[^#]*#\d+:\s*/, '');
+      var message = (error && error.message ? error.message : String(error));
       showStressError(els.stressError, 'The dataset could not be built: ' + message);
       els.stressStatus.textContent = 'Build failed.';
       analytics.error('stress_build_failed', message);
@@ -865,14 +1064,11 @@
     els.stressPrevBtn.disabled = index === 0;
     els.stressNextBtn.disabled = index === data.samples.length - 1;
 
-    var lowResolution = sample.pixelsPerModule < 1.5;
     els.stressSampleStatus.innerHTML =
       escapeText(sample.name) + ' — ' + sample.width + ' × ' + sample.height + ' px, '
       + sample.barcodes.length + (sample.barcodes.length === 1 ? ' expected symbol' : ' expected symbols')
       + ', ' + sample.pixelsPerModule.toFixed(1) + ' px per module'
-      + (lowResolution
-        ? '<span class="status-flag is-warn">below what a camera resolves</span>'
-        : '');
+      + ' · ' + escapeText(sample.background.replace(/-/g, ' '));
     /* A reduced module or a trimmed frame is the size cap doing its job, and it
        changes the conditions the image actually has — so it is reported with the
        achieved value rather than silently applied. */
@@ -886,22 +1082,14 @@
         + sample.applied.frame.toFixed(1) + ' × (asked for ' + sample.frameRequested.toFixed(1)
         + ' ×) to stay under the size cap</span>';
     }
-    if (sample.dropped > 0) {
-      els.stressSampleStatus.innerHTML += ' <span class="status-flag">' + sample.dropped + ' symbol'
-        + (sample.dropped === 1 ? '' : 's') + ' cut off, excluded from ground truth</span>';
-    }
 
     els.stressExpected.innerHTML = sample.barcodes.map(function (barcode, i) {
-      var type = TYPES[barcode.bcid];
-      var visible = Math.round(barcode.visible * 100);
+      var type = TYPES[barcode.symbology];
+      var occluded = Math.round((1 - barcode.visible) * 100);
       return '<tr><td>' + (i + 1) + '</td><td>'
-        + escapeText(type ? type.label : barcode.bcid) + '</td><td>'
-        + escapeText(barcode.text) + '</td><td class="'
-        + (visible < 75 ? 'visible-low' : '') + '">' + visible + '%</td></tr>';
+        + escapeText(type ? type.label : barcode.symbology) + '</td><td>'
+        + escapeText(barcode.text) + '</td><td>' + occluded + '%</td></tr>';
     }).join('');
-    if (sample.barcodes.length === 0) {
-      els.stressExpected.innerHTML = '<tr><td colspan="4"><em>No symbol survived the crop.</em></td></tr>';
-    }
 
     els.stressApplied.textContent = 'Conditions for this image: '
       + describeApplied(sample) + '.';
@@ -923,10 +1111,6 @@
       ? stress.data.spec.degradations : null);
     var parts = [];
     Object.keys(conditions).forEach(function (id) {
-      if (id === 'inverted') {
-        if (conditions[id]) parts.push('inverted');
-        return;
-      }
       var degradation = TYPES.degradations[id];
       var extra = EXTRA_CONDITION_LABELS[id];
       if (degradation) {
@@ -961,16 +1145,9 @@
     els.stressProgressText.textContent = 'Packing the ZIP…';
     els.stressProgress.hidden = false;
     els.stressProgressBar.style.width = '100%';
+    var fileName = 'barcode-stress-' + data.spec.seed.replace(/[^A-Za-z0-9_-]+/g, '_') + '.zip';
 
-    Promise.all(data.samples.map(function (sample) {
-      return sample.blob.arrayBuffer().then(function (buffer) {
-        return { name: 'images/' + sample.name, data: new Uint8Array(buffer) };
-      });
-    })).then(function (images) {
-      var json = JSON.stringify(data.annotation, null, 2);
-      var entries = [{ name: 'annotations.json', data: utf8Bytes(json) }].concat(images);
-      downloadBlob(window.BarcodeStress.buildZip(entries),
-        'barcode-stress-' + data.spec.seed.replace(/[^A-Za-z0-9_-]+/g, '_') + '.zip');
+    function finish() {
       analytics.action('stress_export', {
         kind: 'zip',
         images: data.annotation.total_images,
@@ -980,6 +1157,24 @@
         + data.annotation.total_barcodes + ' expected barcodes. Drop the ZIP into the scanner benchmark.';
       els.stressZipBtn.disabled = false;
       els.stressProgress.hidden = true;
+    }
+
+    /* The Rust engine builds the STORE archive during dataset generation. */
+    if (data.zipBytes) {
+      downloadBlob(new Blob([data.zipBytes], { type: 'application/zip' }), fileName);
+      finish();
+      return;
+    }
+
+    Promise.all(data.samples.map(function (sample) {
+      return sample.blob.arrayBuffer().then(function (buffer) {
+        return { name: 'images/' + sample.name, data: new Uint8Array(buffer) };
+      });
+    })).then(function (images) {
+      var json = JSON.stringify(data.annotation, null, 2);
+      var entries = [{ name: 'annotations.json', data: utf8Bytes(json) }].concat(images);
+      downloadBlob(window.BarcodeStress.buildZip(entries), fileName);
+      finish();
     }).catch(function (error) {
       console.error(error);
       els.stressZipBtn.disabled = false;
@@ -1036,6 +1231,57 @@
     }
   }
 
+  /* Deep link from the tax stamp demo: carry the payload and a preset into
+     stress mode, so "generate a dataset from this code" lands on a built set
+     rather than on an empty form the visitor has to fill in again. */
+  function applyDeepLink() {
+    var params = new URLSearchParams(window.location.search);
+    var text = (params.get('text') || '').slice(0, 512);
+    var symbology = params.get('symbology');
+    var typeId = null;
+
+    if (symbology) {
+      var wanted = typeFromName(symbology);
+      if (wanted && TYPES[wanted]) typeId = wanted;
+    }
+    if (typeId) els.barcodeType.value = typeId;
+    if (text) {
+      els.text.value = text;
+      updateTypeHint();
+    }
+
+    var preset = params.get('preset');
+    var seed = params.get('seed');
+    if (!text && !preset && !seed) return;
+    if (!stress.available) return;
+
+    if (preset && window.BarcodeStress.PRESETS[preset]) applyPreset(preset);
+    if (seed) els.stressSeed.value = seed.slice(0, 32);
+    if (text) {
+      els.stressPayloadMode.value = 'pinned';
+      els.stressPayload.value = text;
+      els.stressPayload.disabled = false;
+      if (typeId) els.stressSymbology.value = typeId;
+      updatePayloadNote();
+    }
+    setPageMode('stress');
+  }
+
+  /* SymbolGen names encoders after SymbolGen (gs1datamatrix, gs1-128); this page names
+     them after the symbology (datamatrix, code128). Only the shared ones map. */
+  function typeFromName(symbology) {
+    var map = {
+      qrcode: 'qrcode',
+      datamatrix: 'datamatrix',
+      dotcode: 'dotcode',
+      code128: 'code128',
+      pdf417: 'pdf417',
+      azteccode: 'azteccode',
+      microqrcode: 'microqrcode'
+    };
+    return map[String(symbology || '').toLowerCase()] || null;
+  }
+
   function bindStress() {
     els.modeTabSingle.addEventListener('click', function () { setPageMode('single'); });
     els.modeTabStress.addEventListener('click', function () { setPageMode('stress'); });
@@ -1048,6 +1294,24 @@
     els.stressResetBtn.addEventListener('click', function () {
       applyPreset(stress.preset === PRESET_CUSTOM ? 'mixed' : stress.preset);
     });
+    els.stressPayloadMode.addEventListener('change', function () {
+      if (els.stressPayloadMode.value === 'pinned') {
+        /* The option means "use the text I just encoded", so it copies the
+           single-image payload once, here. Reaching across modes on every build
+           would make the field look like it changed by itself. */
+        var text = els.text.value.trim();
+        if (text) els.stressPayload.value = text;
+        var current = TYPES[els.barcodeType.value];
+        if (current && text && (!current.check || !current.check(text))) {
+          /* Default to the symbology the text was typed for — a clean symbol
+             and its degraded versions is the comparison this option is for. */
+          els.stressSymbology.value = current.id;
+        }
+      }
+      updatePayloadNote();
+    });
+    els.stressPayload.addEventListener('input', updatePayloadNote);
+    els.stressSymbology.addEventListener('change', updatePayloadNote);
     els.stressBuildBtn.addEventListener('click', function () {
       buildStressDataset();
     });
@@ -1082,7 +1346,7 @@
        report lives inside it. */
     bindStress();
 
-    /* stress.js depends on nothing but bwip-js, so this is the whole check:
+    /* stress.js depends on nothing but SymbolGen, so this is the whole check:
        either the one script arrived or the mode is unavailable. It used to
        also require a shared geometry file, and a deploy that copied the demo
        folder without its sibling directory left the mode dead with an empty
@@ -1107,6 +1371,7 @@
     buildDegradeRows();
     applyPreset('mixed');
     els.stressSymbology.value = 'mixed';
+    updatePayloadNote();
   }
 
   /* ------------------------------------------------------------------ *
@@ -1174,6 +1439,7 @@
     updateTypeHint();
     bind();
     initStress();
+    applyDeepLink();
     generate('internal').then(function () {
       initialRenderDone = true;
       analytics.ready(((window.performance && performance.now) ? performance.now() : Date.now()) - APP_START);

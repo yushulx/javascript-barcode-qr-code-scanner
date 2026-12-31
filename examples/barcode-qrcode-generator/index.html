@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Free Online Barcode &amp; QR Code Generator + Stress Test Dataset</title>
+    <title>Free Online Barcode &amp; QR Code Generator + Stress Test Dataset | Dynamsoft Codepool Demo</title>
     <meta name="description"
         content="Free online barcode and QR code generator. Encode any text as QR Code, Data Matrix, PDF417, Aztec, MaxiCode, DotCode, EAN-13, Code 128, Code 39 and more, or build a stress-test dataset of degraded images with ground-truth annotations for benchmark testing.">
     <link rel="canonical" href="https://www.dynamsoft.com/codepool/demos/barcode-qrcode-generator/">
@@ -17,32 +17,92 @@
     <meta property="og:image" content="https://www.dynamsoft.com/codepool/demos/barcode-qrcode-generator/thumbnail.png">
     <meta name="twitter:card" content="summary_large_image">
 
+    <!-- Google Tag Manager -->
+    <script>(function (w, d, s, l, i) {
+            w[l] = w[l] || []; w[l].push({
+                'gtm.start':
+                    new Date().getTime(), event: 'gtm.js'
+            }); var f = d.getElementsByTagName(s)[0],
+                j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =
+                    'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+        })(window, document, 'script', 'dataLayer', 'GTM-538F83');</script>
+    <!-- End Google Tag Manager -->
 
+    <!--
+      ASSET VERSION (?v=): the site serves these files with
+      Cache-Control: max-age=86400, so browsers trust their cached copy for a
+      full day. Bump the ?v= value on EVERY change to styles.css, app.js,
+      dynamsoft-logo.svg or shared/analytics.js, otherwise returning visitors
+      keep the stale copy for up to 24h.
+    -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="styles.css">
-    <!-- Barcode encoder (bwip-js) — the only third-party dependency -->
-    <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js.min.js"></script>
+    <link rel="stylesheet" href="styles.css?v=20261228a">
+    <!-- Barcode encoder (SymbolGen) — the only third-party dependency -->
+    <script src="./vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
 
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Free Online Barcode & QR Code Generator + Stress Test Dataset",
+      "url": "https://www.dynamsoft.com/codepool/demos/barcode-qrcode-generator/",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (web browser)",
+      "description": "Browser-side barcode and QR code generator that encodes text into 26 symbologies — QR Code, Data Matrix, PDF417, Aztec Code, MaxiCode, DotCode, rMQR, Han Xin, Grid Matrix, EAN-13, EAN-8, UPC-A, ITF, ITF-14, Code 128, Code 93, Code 39, Telepen, MSI, Pharmacode, Pharmacode Two-Track, EAN-2, EAN-5, Japan Post, FIM and Codabar — lays them out in a grid and exports the result as a PNG. A second mode generates a reproducible stress-test dataset: many symbols per image with blur, motion blur, rotation, perspective, low contrast, glare, uneven lighting, noise, JPEG artifacts, crop, partial occlusion and downscaling applied, exported as a ZIP of PNGs plus ground-truth annotations for barcode benchmark testing.",
+      "featureList": [
+        "Nine 2D symbologies: QR Code, Data Matrix, PDF417, Aztec Code, MaxiCode, DotCode, rMQR, Han Xin and Grid Matrix",
+        "Seventeen 1D symbologies: EAN-13, EAN-8, UPC-A, ITF, ITF-14, Code 128, Code 93, Code 39, Telepen, MSI, Pharmacode, Pharmacode Two-Track, EAN-2, EAN-5, Japan Post, FIM and Codabar",
+        "Grid layout of up to 6 x 6 symbols on a single canvas",
+        "Stress-test mode: 15 configurable degradations applied to a seeded, reproducible dataset, including an independent rotation for every symbol on the image",
+        "Ground-truth annotations with the expected payload, symbology and corner points of every symbol",
+        "Export the dataset as a ZIP of PNG images plus annotations.json, ready for the online barcode scanner benchmark",
+        "Runs entirely client side — nothing is uploaded"
+      ],
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+        "description": "Free to use on dynamsoft.com/codepool — no account, no key and no installation are needed. The generator is plain JavaScript in your browser. Nothing you generate or upload leaves your device."
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Dynamsoft",
+        "url": "https://www.dynamsoft.com/"
+      }
+    }
+    </script>
 </head>
 
 <body>
+    <!-- Google Tag Manager (noscript) -->
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-538F83" height="0" width="0"
+            style="display:none;visibility:hidden"></iframe></noscript>
+    <!-- End Google Tag Manager (noscript) -->
 
     <header class="site-header">
         <div class="site-header-inner">
             <a class="brand" href="https://www.dynamsoft.com/" data-demo-cta="brand"
                 aria-label="Dynamsoft — back to dynamsoft.com">
-                <img class="brand-logo" src="dynamsoft-logo.svg" width="159" height="39" alt="Dynamsoft">
+                <img class="brand-logo" src="dynamsoft-logo.svg?v=20260917l" width="159" height="39" alt="Dynamsoft">
             </a>
             <span class="brand-divider" aria-hidden="true"></span>
-            <span class="brand-product">Free Barcode &amp; QR Code Generator</span>
+            <span class="brand-product"><span class="brand-tag">Free</span>Barcode &amp; QR Code Generator</span>
+            <nav class="header-nav" aria-label="Codepool">
+                <a class="nav-link" href="https://www.dynamsoft.com/codepool/demos/" data-demo-cta="demos">All Demos</a>
+                <a class="nav-link" href="https://www.dynamsoft.com/codepool/" data-demo-cta="blog">Blog</a>
+            </nav>
             <nav class="header-nav" aria-label="Dynamsoft">
                 <a class="nav-link" href="https://www.dynamsoft.com/barcode-reader/overview/"
                     data-demo-cta="barcode-reader">Barcode Reader</a>
                 <a class="nav-link" href="https://www.dynamsoft.com/docs/" data-demo-cta="docs">Documentation</a>
-                <a class="btn btn-primary"
-                    href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform"
-                    data-demo-cta="trial">30-Day Free Trial</a>
+                <a class="btn btn-secondary btn-trial"
+                    href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform&amp;utm_source=codepool_demo&amp;utm_medium=demo_header&amp;utm_campaign=barcode_qrcode_generator"
+                    data-demo-cta="trial" target="_blank" rel="noopener" data-demo-placement="header">
+                    <span class="btn-trial-label">Scanner SDK Trial</span>
+                    <span class="btn-trial-note">not needed for generator</span>
+                </a>
             </nav>
         </div>
     </header>
@@ -50,9 +110,16 @@
     <div class="page-intro">
         <h1>Free barcode and QR code generator</h1>
         <p>
-            A free online generator running on dynamsoft.com: encode any text into 13 barcode symbologies and download the symbols as a PNG —
+            A free online generator running on dynamsoft.com: encode any text into 26 barcode symbologies and download the symbols as a PNG —
             or generate a stress-test dataset of degraded barcode images with ground-truth
             annotations, and benchmark a reader against it. Everything runs in your browser.
+        </p>
+        <p class="license-note">
+            <strong>No license needed to use this page.</strong>
+            The generator is plain JavaScript in your browser — no account, no key.
+            The 30-Day Free Trial licenses the scanner SDK that decodes these barcodes, not the
+            generator, so request it only if you need the scanner.
+            <a href="../barcode-scanner/">Open the barcode scanner</a>
         </p>
     </div>
 
@@ -69,7 +136,7 @@
             <em>Stress test dataset</em> renders many images with blur, glare, rotation,
             perspective, noise and JPEG artifacts, keeps the expected value of every symbol
             and exports the set as a ZIP you can drop straight into the
-            <a href="https://www.dynamsoft.com/codepool/demos/barcode-scanner/" data-demo-cta="scanner">online barcode scanner</a>
+            <a href="../barcode-scanner/" data-demo-cta="scanner">online barcode scanner</a>
             benchmark. Nothing is uploaded either way.
         </div>
     </div>
@@ -104,7 +171,7 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label for="text">Text or data</label>
-                        <input type="text" id="text" class="form-control" maxlength="120"
+                        <input type="text" id="text" class="form-control" maxlength="512"
                             value="123456789012" placeholder="Enter the text to encode" spellcheck="false">
                     </div>
                 </div>
@@ -197,7 +264,7 @@
                 </div>
                 <p class="hint">
                     Upload the downloaded PNG to the
-                    <a href="https://www.dynamsoft.com/codepool/demos/barcode-scanner/" data-demo-cta="scanner">online barcode scanner</a>
+                    <a href="../barcode-scanner/" data-demo-cta="scanner">online barcode scanner</a>
                     — it reports the decoded text, the symbology, the bounding box and the decoding time.
                 </p>
             </div>
@@ -213,7 +280,8 @@
                     <p>
                         Build a set of barcode images with known difficulty and known expected results.
                         The seed drives every random choice — payloads, symbologies, placements and
-                        degradation values — so the same seed rebuilds the same test cases.
+                        degradation values — so the same seed rebuilds the same test cases. Pin one
+                        payload instead to hold the text fixed and let only the conditions vary.
                     </p>
 
                     <div class="form-row">
@@ -244,6 +312,23 @@
 
                     <p class="hint" id="stressPresetNote"></p>
 
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="stressPayloadMode">Payloads</label>
+                            <select id="stressPayloadMode" class="form-control">
+                                <option value="seeded">Seeded random</option>
+                                <option value="pinned">One payload for every symbol</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="stressPayload">Payload</label>
+                            <input type="text" id="stressPayload" class="form-control" maxlength="512"
+                                spellcheck="false" disabled placeholder="Text for every symbol">
+                        </div>
+                    </div>
+
+                    <p class="hint" id="stressPayloadNote"></p>
+
                     <label class="check-row" for="stressDifficulty">
                         <input type="checkbox" id="stressDifficulty" class="range-check" checked>
                         <span>
@@ -272,9 +357,8 @@
                     </div>
 
                     <p class="hint">
-                        A row with equal Min and Max applies that exact value to every image; a range
-                        varies it. Editing any value switches the preset to <em>Custom</em>. Hover a
-                        row for what the two numbers mean.
+                        Equal bounds request a fixed value. Shape and detail limits can reduce the applied
+                        effect. Editing a value switches the preset to <em>Custom</em>.
                     </p>
 
                     <div class="button-group">
@@ -350,7 +434,7 @@
                                     <th scope="col">#</th>
                                     <th scope="col">Symbology</th>
                                     <th scope="col">Expected value</th>
-                                    <th scope="col">Visible</th>
+                                    <th scope="col">Occluded</th>
                                 </tr>
                             </thead>
                             <tbody id="stressExpected"></tbody>
@@ -371,8 +455,10 @@
                         <code>barcode-benchmark/1.0</code> schema — the expected text, the symbology and the
                         four corner points of every symbol, in the coordinates of the exported image.
                         Drop the ZIP into the
-                        <a href="https://www.dynamsoft.com/codepool/demos/barcode-scanner/" data-demo-cta="scanner">online barcode scanner</a>
+                        <a href="../barcode-scanner/" data-demo-cta="scanner">online barcode scanner</a>
                         and its benchmark reports how many of the expected values were decoded.
+                        With one payload for every symbol, a miss names the text rather than one
+                        specific symbol.
                     </p>
 
                     <div class="button-group">
@@ -509,12 +595,12 @@
                     AAMVA payloads, vCards or label layouts — so it is the right tool for producing test symbols
                     for a reader, and the wrong tool for producing a compliant shipping label. For a generator
                     that does assemble a structured payload, see the
-                    <a href="https://www.dynamsoft.com/codepool/demos/driver-license-generator/" data-demo-cta="dl-generator">driver license
+                    <a href="../driver-license-generator/" data-demo-cta="dl-generator">driver license
                         generator</a>, which writes AAMVA PDF417 barcodes.
                 </p>
                 <p>
-                    All 13 symbologies are produced by <a href="https://github.com/metafloor/bwip-js"
-                        data-demo-cta="bwip-js">bwip-js</a>, the JavaScript port of BWIPP. Barcodes are drawn on an
+                    All 26 symbologies are produced by <a href="https://github.com/yushulx/symbolgen"
+                        data-demo-cta="symbolgen">SymbolGen</a>, a local Rust/WebAssembly barcode engine. Barcodes are drawn on an
                     HTML5 canvas at a module scale wide enough to survive a re-upload or a printout: the exported
                     PNG is rendered at the natural symbol size, and <code>Download PNG</code> saves that canvas
                     1:1, so you can drop it straight into a document or a scanner test.
@@ -539,17 +625,14 @@
             </div>
             <div class="card-body">
                 <p>
-                    A stress image is <strong>synthesised, not photographed</strong>. The degradations model
-                    what a capture does to pixels — defocus, motion, JPEG, glare, perspective — but a
-                    synthetic blur is cleaner than a real lens and a synthetic glare has no colour fringing.
-                    Treat the numbers as a comparison between readers on identical inputs, not as a
-                    prediction of a specific camera.
+                    The stress generator places printed-style labels on 36 synthetic scenes, including parcels,
+                    receipts, plastic packaging and work surfaces. A seed controls the background crop, label
+                    positions and capture effects. Use the resulting dataset to compare readers on identical inputs.
                 </p>
                 <p>
-                    Symbols are re-encoded at an <strong>integer module size</strong> rather than scaled down,
-                    so a hard image has fewer real pixels per module instead of blurred ones. Below roughly
-                    1.5 px per module the symbol is past what a camera would resolve, and the preview says so:
-                    at that point a miss is expected and says nothing about the decoder.
+                    Symbols begin at two or more pixels per module. Perspective keeps the projected label
+                    within shape limits, and symbol detail limits blur and downscaling. The generator measures
+                    dark-to-light transitions in the final pixels before exporting each image.
                 </p>
                 <p>
                     The expected value is what the symbol <em>decodes to</em>, not what was typed in. EAN-13
@@ -582,7 +665,143 @@
         </div>
     </div>
 
-    <footer class="demo-footer">
+
+
+<!-- explainer:start -->
+<link rel="stylesheet" href="explainer.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Codepool",
+      "item": "https://www.dynamsoft.com/codepool/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Demos",
+      "item": "https://www.dynamsoft.com/codepool/demos/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Free Online Barcode & QR Code Generator",
+      "item": "https://www.dynamsoft.com/codepool/demos/barcode-qrcode-generator/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does a generated barcode fail to scan?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Check symbology support and quiet zone first. A reader preset may not enable every format, and a symbol printed too small or cropped into its quiet zone cannot be localised."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the benchmark report missed values on my dataset?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The dataset contains deliberately degraded images, and the annotations list the expected text, symbology and corner points of every symbol. A miss is scored against that ground truth; the per-image degradation values are in the annotations too."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What is inside the dataset ZIP?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "One PNG per image plus annotations.json in the barcode-benchmark/1.0 schema. Images are always PNG so the export adds no second JPEG compression on top of the simulated artifacts."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the grid limited to 6 rows and 6 columns?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The single-image mode is for a quick visual check of one or a few symbols. Batch testing belongs in the dataset mode, which renders a full seeded set."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does a payload get rejected before encoding?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Each symbology validates its own input: Code 39 allows digits, uppercase letters and a small symbol set, ITF and MSI take digits only, MaxiCode caps at 93 characters, and Pharmacode takes 3 to 131070."
+      }
+    }
+  ]
+}
+</script>
+<section class="demo-explainer" id="about-this-tool" aria-labelledby="about-this-tool-title">
+  <div class="demo-explainer-inner">
+    <h2 id="about-this-tool-title">What this barcode and QR code generator does</h2>
+    <p class="demo-explainer-answer">It encodes text into 26 barcode symbologies and downloads the result as a PNG, or builds a seeded stress-test dataset of degraded barcode images with ground-truth annotations. The dataset ZIP contains images and an annotations.json in the barcode-benchmark/1.0 schema, ready to drop into the online barcode scanner&#x27;s benchmark mode.</p>
+    <h2>How it works</h2>
+    <figure class="demo-explainer-diagram">
+<svg viewBox="0 0 760 133" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg" font-family="'Open Sans', Arial, sans-serif">
+  <title id="diagram-title">How it works</title>
+  <desc id="diagram-desc">1. Payload: Text, digits or URL; validated per symbology; 2. Encode: 26 symbologies, 1D and 2D; 3. Render or degrade: Clean PNG, or seeded blur, glare, rotation, noise; 4. Export: PNG, or ZIP with images + annotations.json</desc>
+  <defs>
+    <marker id="diagram-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#9a9aa4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="12.0" y="14" width="167.5" height="103" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="95.8" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">01</text>
+  <text x="95.8" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Payload</text>
+  <text x="95.8" y="71" text-anchor="middle" font-size="11.5" fill="#606068">Text, digits or URL;</text>
+  <text x="95.8" y="86" text-anchor="middle" font-size="11.5" fill="#606068">validated per symbology</text>
+  <line x1="183.5" y1="65.5" x2="197.5" y2="65.5" stroke="#9a9aa4" stroke-width="1.5" marker-end="url(#diagram-arrow)"/>
+  <rect x="201.5" y="14" width="167.5" height="103" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="285.2" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">02</text>
+  <text x="285.2" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Encode</text>
+  <text x="285.2" y="71" text-anchor="middle" font-size="11.5" fill="#606068">26 symbologies, 1D and</text>
+  <text x="285.2" y="86" text-anchor="middle" font-size="11.5" fill="#606068">2D</text>
+  <line x1="373.0" y1="65.5" x2="387.0" y2="65.5" stroke="#9a9aa4" stroke-width="1.5" marker-end="url(#diagram-arrow)"/>
+  <rect x="391.0" y="14" width="167.5" height="103" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="474.8" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">03</text>
+  <text x="474.8" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Render or degrade</text>
+  <text x="474.8" y="71" text-anchor="middle" font-size="11.5" fill="#606068">Clean PNG, or seeded</text>
+  <text x="474.8" y="86" text-anchor="middle" font-size="11.5" fill="#606068">blur, glare, rotation,</text>
+  <text x="474.8" y="101" text-anchor="middle" font-size="11.5" fill="#606068">noise</text>
+  <line x1="562.5" y1="65.5" x2="576.5" y2="65.5" stroke="#9a9aa4" stroke-width="1.5" marker-end="url(#diagram-arrow)"/>
+  <rect x="580.5" y="14" width="167.5" height="103" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="664.2" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">04</text>
+  <text x="664.2" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Export</text>
+  <text x="664.2" y="71" text-anchor="middle" font-size="11.5" fill="#606068">PNG, or ZIP with images</text>
+  <text x="664.2" y="86" text-anchor="middle" font-size="11.5" fill="#606068">+ annotations.json</text>
+</svg>
+      <figcaption>The seed drives every random choice, so the same seed rebuilds the same test set.</figcaption>
+    </figure>
+    <h2>Troubleshooting</h2>
+    <dl class="demo-explainer-qa">
+      <dt>Why does a generated barcode fail to scan?</dt>
+      <dd>Check symbology support and quiet zone first. A reader preset may not enable every format, and a symbol printed too small or cropped into its quiet zone cannot be localised.</dd>
+      <dt>Why does the benchmark report missed values on my dataset?</dt>
+      <dd>The dataset contains deliberately degraded images, and the annotations list the expected text, symbology and corner points of every symbol. A miss is scored against that ground truth; the per-image degradation values are in the annotations too.</dd>
+      <dt>What is inside the dataset ZIP?</dt>
+      <dd>One PNG per image plus annotations.json in the barcode-benchmark/1.0 schema. Images are always PNG so the export adds no second JPEG compression on top of the simulated artifacts.</dd>
+      <dt>Why is the grid limited to 6 rows and 6 columns?</dt>
+      <dd>The single-image mode is for a quick visual check of one or a few symbols. Batch testing belongs in the dataset mode, which renders a full seeded set.</dd>
+      <dt>Why does a payload get rejected before encoding?</dt>
+      <dd>Each symbology validates its own input: Code 39 allows digits, uppercase letters and a small symbol set, ITF and MSI take digits only, MaxiCode caps at 93 characters, and Pharmacode takes 3 to 131070.</dd>
+    </dl>
+  </div>
+</section>
+<!-- explainer:end -->
+
+<footer class="demo-footer">
         <div class="demo-footer-inner">
             <p class="disclaimer">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -592,29 +811,34 @@
                     <line x1="12" y1="8" x2="12.01" y2="8" />
                 </svg>
                 Generated locally on an HTML5 canvas — nothing is uploaded, and no license key is required.
-                Running this page is free because it activates a Codepool license bound to dynamsoft.com.
-                The source on GitHub is a separate thing — self-hosting it needs your own Dynamsoft license.
             </p>
             <div class="footer-links">
                 <span>
                     Built with plain JavaScript and
-                    <a href="https://github.com/metafloor/bwip-js" data-demo-cta="bwip-js">bwip-js</a>. Read the
+                    <a href="https://github.com/yushulx/symbolgen" data-demo-cta="symbolgen">SymbolGen</a>. Read the
                     symbols back with
                     <a href="https://www.dynamsoft.com/barcode-reader/overview/" data-demo-cta="barcode-reader">Dynamsoft
                         Barcode Reader</a>.
                 </span>
-                <a href="https://www.dynamsoft.com/codepool/demos/barcode-scanner/" data-demo-cta="scanner">Open the barcode scanner</a>
-                <a class="btn btn-primary footer-cta"
-                    href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform"
-                    data-demo-cta="trial">Get a 30-day free trial license</a>
+                <a href="../barcode-scanner/" data-demo-cta="scanner">Open the barcode scanner</a>
+                <a href="https://www.dynamsoft.com/codepool/chrome-extension-barcode-qr-code-generator.html"
+                    data-demo-cta="tutorial">Read the tutorial</a>
+                <div class="footer-trial">
+                    <a class="btn btn-secondary footer-cta"
+                        href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform&amp;utm_source=codepool_demo&amp;utm_medium=demo_footer&amp;utm_campaign=barcode_qrcode_generator"
+                        data-demo-cta="trial" target="_blank" rel="noopener" data-demo-placement="footer">Get a 30-day free trial license</a>
+                    <p class="footer-trial-note">For the scanner SDK — this generator needs none.</p>
+                </div>
             </div>
         </div>
     </footer>
 
+    <script src="./vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
+    <script src="./vendor/symbolgen/symbolgen-synth-global.js?v=0.4.0"></script>
     <!-- Stress-test engine (scene composition, degradations, ground truth, ZIP) -->
-    <script src="stress.js"></script>
+    <script src="stress.js?v=20261231a"></script>
     <!-- UI, grid rendering and PNG export -->
-    <script src="app.js"></script>
+    <script src="app.js?v=20261231a"></script>
 </body>
 
 </html>

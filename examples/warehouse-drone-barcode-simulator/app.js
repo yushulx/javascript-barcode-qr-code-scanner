@@ -1044,8 +1044,8 @@ async function boot() {
   await new Promise(function (resolve) { requestAnimationFrame(function () { setTimeout(resolve, 30); }); });
 
   try {
-    if (typeof window.bwipjs === 'undefined') {
-      throw new Error('The barcode generator (bwip-js) could not be downloaded. Check your connection and try again.');
+    if (typeof window.SymbolGen === 'undefined') {
+      throw new Error('The barcode generator (SymbolGen) could not be loaded. Check that vendor/symbolgen/ is served next to this page and reload.');
     }
     if (!window.DroneSdk) {
       throw new Error('The barcode engine script did not load.');

@@ -21,9 +21,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="styles.css">
-    <!-- Barcode encoder (bwip-js / BWIPP) — the only third-party dependency -->
-    <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js.min.js"></script>
-    <!-- Dynamsoft Barcode Reader. Only the round-trip check needs it: bwip-js
+    <!-- Barcode encoder (SymbolGen) — the only third-party dependency -->
+    <script src="./vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
+    <!-- Dynamsoft Barcode Reader. Only the round-trip check needs it: SymbolGen
          draws the symbol, and this reads the drawn image back to prove the
          payload survives the trip. The page still works if it fails to load —
          the QR and the payload are already on screen. -->
@@ -329,7 +329,7 @@
                     <line x1="12" y1="8" x2="12.01" y2="8" />
                 </svg>
                 The payload is assembled and rendered locally with
-                <a href="https://github.com/metafloor/bwip-js" data-demo-cta="bwip-js">bwip-js</a>; nothing you
+                <a href="https://github.com/yushulx/symbolgen" data-demo-cta="symbolgen">SymbolGen</a>; nothing you
                 type is uploaded. The round-trip check runs
                 <a href="https://www.dynamsoft.com/barcode-reader/overview/" data-demo-cta="barcode-reader">Dynamsoft
                     Barcode Reader</a> in your browser.

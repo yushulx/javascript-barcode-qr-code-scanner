@@ -3,7 +3,7 @@
  *
  * Everything is built from BoxGeometry / PlaneGeometry — no external 3D
  * assets. Barcode labels are real Code 128, GS1-128, QR Code and Data Matrix
- * symbols generated with bwip-js on offscreen canvases and wrapped as
+ * symbols generated with SymbolGen on offscreen canvases and wrapped as
  * CanvasTextures.
  *
  * Three rendering details exist for scanning, not for looks:
@@ -75,7 +75,7 @@ export const DEFAULT_GLARE = 20;
 
 const LABEL_KINDS = {
   location: {
-    bcid: 'code128',
+    symbology: 'code128',
     type: '1d',
     texW: 1024,
     texH: 256,
@@ -85,7 +85,7 @@ const LABEL_KINDS = {
     format: 'CODE_128',
   },
   pallet: {
-    bcid: 'gs1-128',
+    symbology: 'gs1-128',
     type: '1d',
     texW: 1024,
     texH: 256,
@@ -95,7 +95,7 @@ const LABEL_KINDS = {
     format: 'CODE_128',
   },
   cartonQr: {
-    bcid: 'qrcode',
+    symbology: 'qrcode',
     type: '2d',
     texW: 512,
     texH: 512,
@@ -105,7 +105,7 @@ const LABEL_KINDS = {
     format: 'QR_CODE',
   },
   cartonDm: {
-    bcid: 'datamatrix',
+    symbology: 'datamatrix',
     type: '2d',
     texW: 512,
     texH: 512,
@@ -115,7 +115,7 @@ const LABEL_KINDS = {
     format: 'DATAMATRIX',
   },
   cartonC128: {
-    bcid: 'code128',
+    symbology: 'code128',
     type: '1d',
     texW: 512,
     texH: 256,
@@ -176,7 +176,7 @@ function drawLabelHeader(ctx, spec, width, rightText) {
  */
 function renderBarcodeCanvas(spec, text, boxW, boxH) {
   const base = {
-    bcid: spec.bcid,
+    symbology: spec.symbology,
     text: text,
     backgroundcolor: '#ffffff',
     paddingwidth: 0,
@@ -189,7 +189,7 @@ function renderBarcodeCanvas(spec, text, boxW, boxH) {
     base.textcolor = '#000000';
     base.barcolor = '#000000';
     const probe = document.createElement('canvas');
-    bwipjs.toCanvas(probe, Object.assign({}, base, { scale: 4, height: 8 }));
+    SymbolGen.toCanvas(probe, Object.assign({}, base, { scale: 4, height: 8 }));
     let scale = Math.max(1, Math.min(8, Math.floor(4 * boxW / probe.width)));
     let out = null;
     for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -197,7 +197,7 @@ function renderBarcodeCanvas(spec, text, boxW, boxH) {
       const barPx = Math.max(36, boxH - textAllowance);
       const heightMm = Math.max(5, barPx / (scale * 2.8346));
       out = document.createElement('canvas');
-      bwipjs.toCanvas(out, Object.assign({}, base, {
+      SymbolGen.toCanvas(out, Object.assign({}, base, {
         scale: scale,
         height: Math.round(heightMm * 10) / 10
       }));
@@ -209,11 +209,11 @@ function renderBarcodeCanvas(spec, text, boxW, boxH) {
   }
 
   const probe = document.createElement('canvas');
-  bwipjs.toCanvas(probe, Object.assign({}, base, { scale: 4, eclevel: 'M' }));
-  const modules = probe.width / 4;
+  SymbolGen.toCanvas(probe, Object.assign({}, base, { scale: 8, ecLevel: 'M' }));
+  const modules = probe.width / 8;
   const scale = Math.max(1, Math.floor(Math.min(boxW, boxH) / modules));
   const out = document.createElement('canvas');
-  bwipjs.toCanvas(out, Object.assign({}, base, { scale: scale, eclevel: 'M' }));
+  SymbolGen.toCanvas(out, Object.assign({}, base, { scale: scale, ecLevel: 'M' }));
   return out;
 }
 

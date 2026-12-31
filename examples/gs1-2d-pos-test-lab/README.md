@@ -36,7 +36,7 @@ synthetic catalog; they are not encoded in the barcode.
 | `app.js` | State machine, pointer/keyboard input, scenarios, reports |
 | `pos-engine.js` | Pure GTIN normalization, Digital Link parsing and presentation rules |
 | `fixtures.js` / `fixtures.json` | Synthetic catalog and five-scenario oracle |
-| `barcode-renderer.js` | EAN-13 and QR rendering with bwip-js |
+| `barcode-renderer.js` | EAN-13 and QR rendering with SymbolGen (`vendor/symbolgen/`) |
 | `sdk-decoder.js` | Lazy Dynamsoft Capture Vision image decoder |
 | `test-pos-engine.cjs` | 18 domain/static checks |
 | `test-sdk-decoder.cjs` | SDK adapter contract test with a mocked router |

@@ -4,7 +4,7 @@
  * reports against the payload the generator encoded.
  *
  * This is the test the whole generator exists for. Both pages are driven as a
- * user would drive them, so the path is real: bwip-js encodes, the file is
+ * user would drive them, so the path is real: SymbolGen encodes, the file is
  * downloaded, the scanner opens it and parses it.
  *
  * Usage: node verify-roundtrip.js <generatorUrl> <scannerUrl> [tmpDir]

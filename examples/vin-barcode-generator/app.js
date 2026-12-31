@@ -1,7 +1,7 @@
 /*
  * Online VIN Barcode Generator.
  *
- * Pure client side: bwip-js encodes, nothing else runs. No SDK and no license
+ * Pure client side: SymbolGen encodes, nothing else runs. No SDK and no license
  * key are involved — the companion scanner demo (../vin-barcode-scanner/) is
  * where Dynamsoft Barcode Reader comes in.
  *
@@ -56,7 +56,7 @@ var SYMBOLOGIES = [
         id: 'code39',
         label: 'Code 39',
         tag: 'North American VIN label',
-        bcid: 'code39',
+        symbology: 'code39',
         textCapable: true,
         hint: 'The symbology North American regulations (FMVSS 115) require on the VIN label. Some '
             + 'vehicles carry an extra leading I inside the data — an import marker the scanner strips.'
@@ -65,7 +65,7 @@ var SYMBOLOGIES = [
         id: 'code128',
         label: 'Code 128',
         tag: 'European labels',
-        bcid: 'code128',
+        symbology: 'code128',
         textCapable: true,
         hint: 'Denser than Code 39 and common on European VIN labels and import paperwork.'
     },
@@ -73,7 +73,7 @@ var SYMBOLOGIES = [
         id: 'qrcode',
         label: 'QR Code',
         tag: 'Window stickers',
-        bcid: 'qrcode',
+        symbology: 'qrcode',
         textCapable: false,
         hint: 'A 17-character VIN fits with room to spare — used on window stickers and service documents.'
     },
@@ -81,7 +81,7 @@ var SYMBOLOGIES = [
         id: 'datamatrix',
         label: 'Data Matrix',
         tag: 'Parts and plates',
-        bcid: 'datamatrix',
+        symbology: 'datamatrix',
         textCapable: false,
         hint: 'A compact 2D symbol for tight spaces — parts, plates and etched labels.'
     }
@@ -107,16 +107,14 @@ function node(tag, className, text) {
 }
 
 /* ---------------------------------------------------------------------------
-   Rendering — bwip-js
+   Rendering — SymbolGen
    --------------------------------------------------------------------------- */
 
 function barcodeOptions() {
     var options = {
-        bcid: state.symbology.bcid,
+        symbology: state.symbology.symbology,
         text: state.vin,
-        backgroundcolor: 'FFFFFF',
-        paddingwidth: 12,
-        paddingheight: 10
+        backgroundcolor: 'FFFFFF'
     };
     if (state.symbology.textCapable && els.includeText.checked) {
         options.includetext = true;
@@ -124,11 +122,15 @@ function barcodeOptions() {
         options.textyoffset = 2;
         options.textxalign = 'center';
     }
-    if (state.symbology.bcid === 'code39' || state.symbology.bcid === 'code128') {
+    if (state.symbology.symbology === 'code39' || state.symbology.symbology === 'code128') {
         options.scale = 3;
         options.height = 14;
+        options.paddingwidth = 12;
+        options.paddingheight = 10;
     } else {
-        options.scale = 6;
+        options.scale = 12;
+        options.paddingwidth = 6;
+        options.paddingheight = 5;
     }
     return options;
 }
@@ -142,7 +144,7 @@ function renderBarcode() {
     }
     var pending;
     try {
-        pending = window.bwipjs.toCanvas(els.barcodeCanvas, barcodeOptions());
+        pending = window.SymbolGen.toCanvas(els.barcodeCanvas, barcodeOptions());
     } catch (error) {
         console.error(error);
         els.renderStatus.textContent = 'This value cannot be encoded: ' + (error.message || error);

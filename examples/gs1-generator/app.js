@@ -7,7 +7,7 @@
  *   2. render it, and state what a scanner should report back, so the downloaded
  *      image and the table beside it form one test case.
  *
- * Everything runs in the browser. bwip-js (BWIPP) does the encoding; no SDK and
+ * Everything runs in the browser. SymbolGen does the encoding; no SDK and
  * no licence key are involved, which is why the symbol is verified by the
  * oracle table rather than by decoding it here.
  */
@@ -358,17 +358,18 @@
 
     var render = RENDER[symbologyId] || { scale: 4 };
     var scale = render.scale;
+    var matrix = symbologyId === 'gs1datamatrix' || symbologyId === 'gs1qrcode';
 
     function attempt() {
       var options = {
-        bcid: encoder.bcid,
+        symbology: encoder.symbology,
         text: encoder.text,
-        scale: scale,
+        scale: matrix ? scale * 2 : scale,
         includetext: false,
         /* A quiet zone is part of the specification, not a nicety: a symbol that
            touches its own border is materially harder to decode. */
-        paddingwidth: 4,
-        paddingheight: 4
+        paddingwidth: matrix ? 2 : 4,
+        paddingheight: matrix ? 2 : 4
       };
       if (render.height) options.height = render.height;
       if (render.columns && symbologyId === 'databarexpandedstacked') {
@@ -379,7 +380,7 @@
       return new Promise(function (resolve, reject) {
         var pending;
         try {
-          pending = window.bwipjs.toCanvas(canvas, options);
+          pending = window.SymbolGen.toCanvas(canvas, options);
         } catch (error) {
           reject(error);
           return;
@@ -1046,8 +1047,7 @@
     }).catch(function (error) {
       if (token !== renderToken) return false;
       console.error(error);
-      var message = String((error && error.message) || error)
-        .replace(/^bwipp\.[^#]*#\d+:\s*/, '');
+      var message = String((error && error.message) || error);
       els.renderStatus.textContent = 'This symbol could not be rendered: ' + message;
       els.renderStatus.classList.add('is-error');
       /* Nothing new was drawn, so the previous canvas stays on screen. Offering

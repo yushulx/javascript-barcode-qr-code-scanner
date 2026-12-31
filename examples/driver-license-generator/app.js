@@ -3,7 +3,7 @@
  *
  * The heavy lifting (jurisdiction table + AAMVA payload assembly) lives in
  * aamva-generator.js. This file only collects input, renders the card preview
- * with a PDF417 barcode (bwip-js) and exports the result.
+ * with a PDF417 barcode (SymbolGen) and exports the result.
  */
 (function () {
   'use strict';
@@ -106,23 +106,22 @@
    * ------------------------------------------------------------------ */
   function renderBarcode(canvas, payload) {
     var opts = {
-      bcid: 'pdf417',
+      symbology: 'pdf417',
       text: payload,
       scale: BARCODE_SCALE,
-      rowmult: 3,
-      eclevel: 5,
+      rowMult: 3,
+      ecLevel: 5,
       paddingwidth: 4,
       paddingheight: 4,
       backgroundcolor: 'FFFFFF',
       barcolor: '000000'
     };
-    // bwip-js 4.x returns a Promise when no callback is supplied. Race it
-    // against a timer so a rendering problem surfaces instead of hanging the UI.
-    var render = Promise.resolve(window.bwipjs.toCanvas(canvas, opts));
-    var timeout = new Promise(function (_, reject) {
-      setTimeout(function () { reject(new Error('barcode rendering timed out')); }, 15000);
-    });
-    return Promise.race([render, timeout]);
+    try {
+      window.SymbolGen.toCanvas(canvas, opts);
+      return Promise.resolve();
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   /* ------------------------------------------------------------------ *

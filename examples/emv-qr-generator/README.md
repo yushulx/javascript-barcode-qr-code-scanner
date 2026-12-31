@@ -18,7 +18,7 @@ A hosted version with no setup is at
   characters, city 15, numeric currency, alpha-2 country)
 - Randomize invents valid-but-fictional merchant data; changed fields are
   highlighted
-- QR rendered at error-correction level M with bwip-js
+- QR rendered at error-correction level M with SymbolGen
 - Optional round trip: the rendered symbol is decoded and compared field by
   field against the payload
 
@@ -45,7 +45,7 @@ back (the verify step) needs Dynamsoft Barcode Reader:
 - `emv-model.js` — TLV encode/parse, CRC-16, tag dictionary, ISO 4217
   currency names (generated from the official ISO list), validation,
   presets. Shared with `../emv-qr-scanner/`.
-- `app.js` — form state, bwip-js rendering, lazy reader activation and the
+- `app.js` — form state, SymbolGen rendering, lazy reader activation and the
   round-trip check.
 - `emv-model.test.js` — node unit tests (51 assertions), including the
   canonical CCITT-FALSE vector and a published MasterCard example payload:

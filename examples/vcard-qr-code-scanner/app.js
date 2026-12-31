@@ -5,7 +5,7 @@
      Scan      camera frames or an image file -> DBR -> vCard parser -> card
 
    The generator is plain DOM code: `vcard-creator` assembles the payload and
-   `qrcode-generator` draws the symbol. The scanner is Dynamsoft Barcode Reader
+   SymbolGen draws the symbol. The scanner is Dynamsoft Barcode Reader
    behind a CaptureVisionRouter, with CameraEnhancer as the live input. */
 
 import VCard from 'https://cdn.jsdelivr.net/npm/vcard-creator@1.1.0/+esm';
@@ -248,12 +248,21 @@ function render() {
   }
 }
 
-function drawSymbol(content, ecLevel) {
-  const qr = qrcode(0, ecLevel);
-  qr.addData(content);
-  qr.make();
+function qrSvg(content, ecLevel, scale, quietZone) {
+  const svg = SymbolGen.toSvg({
+    symbology: 'qrcode',
+    text: content,
+    ecLevel: ecLevel,
+    scale: scale,
+    quietZone: quietZone
+  });
+  return svg.replace(/<svg([^>]*)>/, function (tag, attrs) {
+    return '<svg' + attrs.replace(/ width="[^"]*"/, ' width="100%"').replace(/ height="[^"]*"/, ' height="100%"') + '>';
+  });
+}
 
-  $('placeHolder').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 18, scalable: true });
+function drawSymbol(content, ecLevel) {
+  $('placeHolder').innerHTML = qrSvg(content, ecLevel, 6, 3);
   $('qrEmpty').hidden = true;
 }
 
@@ -277,11 +286,7 @@ function enableOutputs(enabled) {
    rasterised at 1024 px, which is what a print or an on-screen card needs. */
 async function downloadPng() {
   if (!state.currentVcf) return;
-  const qr = qrcode(0, $('ecLevel').value);
-  qr.addData(state.currentVcf);
-  qr.make();
-
-  const svg = qr.createSvgTag({ cellSize: 10, margin: 40, scalable: true });
+  const svg = qrSvg(state.currentVcf, $('ecLevel').value, 10, 4);
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
 
   try {

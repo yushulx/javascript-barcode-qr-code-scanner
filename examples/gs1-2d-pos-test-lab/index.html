@@ -3,33 +3,66 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GS1 2D Retail POS Test Lab | Dynamsoft</title>
-  <meta name="description" content="A canvas checkout game for EAN-13 and GS1 Digital Link QR codes. Scan or drag dual-marked packs, inspect every POS decision and try genuine Dynamsoft image decoding.">
+  <title>Free Online GS1 2D Retail POS Test Lab | Dynamsoft Codepool Demo</title>
+  <meta name="description" content="Play a free canvas-based checkout game for EAN-13 and GS1 Digital Link QR codes. Scan or drag dual-marked packs, inspect every POS decision and try genuine Dynamsoft image decoding.">
   <link rel="canonical" href="https://www.dynamsoft.com/codepool/demos/gs1-2d-pos-test-lab/">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="GS1 2D Retail POS Test Lab | Dynamsoft">
+  <meta property="og:title" content="Free Online GS1 2D Retail POS Test Lab | Dynamsoft Codepool Demo">
   <meta property="og:description" content="A playable 2D checkout game: two barcodes on one pack, one POS decision. Scan, drag, inspect and decode with Dynamsoft.">
   <meta property="og:url" content="https://www.dynamsoft.com/codepool/demos/gs1-2d-pos-test-lab/">
   <meta property="og:image" content="https://www.dynamsoft.com/codepool/demos/gs1-2d-pos-test-lab/thumbnail.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.svg?v=20261102o" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.11.4/dist/bwip-js.min.js"></script>
+  <link rel="stylesheet" href="styles.css?v=20261102o">
+  <script>
+    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
+    var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
+    j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','GTM-538F83');
+  </script>
+  <script src="./vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@type":"WebApplication",
+    "name":"Free Online GS1 2D Retail POS Test Lab",
+    "url":"https://www.dynamsoft.com/codepool/demos/gs1-2d-pos-test-lab/",
+    "applicationCategory":"DeveloperApplication",
+    "operatingSystem":"Any (web browser)",
+    "description":"A single-canvas retail checkout game with real EAN-13 and GS1 Digital Link QR symbols, five guided scenarios, a free sandbox and genuine Dynamsoft image decoding.",
+    "featureList":[
+      "Single-canvas 2D checkout scene with guided onboarding",
+      "Five dual-marking, duplicate and GTIN-conflict challenges",
+      "Real EAN-13 and GS1 Digital Link QR images on the package",
+      "Presentation-scoped POS decisions and a readable decision trace",
+      "Dynamsoft Capture Vision Router image decoding",
+      "Downloadable test label and JSON/CSV reports"
+    ],
+    "isAccessibleForFree":true,
+    "offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free to use on dynamsoft.com/codepool. The hosted demo activates its domain-bound SDK license; self-hosting requires your own Dynamsoft license."},
+    "publisher":{"@type":"Organization","name":"Dynamsoft","url":"https://www.dynamsoft.com/"}
+  }
+  </script>
 </head>
 <body>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-538F83" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <header class="site-header">
     <div class="site-header-inner">
-      <a class="brand" href="https://www.dynamsoft.com/" aria-label="Dynamsoft home">
-        <img class="brand-logo" src="dynamsoft-logo.svg" width="159" height="39" alt="Dynamsoft">
+      <a class="brand" href="https://www.dynamsoft.com/" data-demo-cta="brand" aria-label="Dynamsoft home">
+        <img class="brand-logo" src="dynamsoft-logo.svg?v=20261102o" width="159" height="39" alt="Dynamsoft">
       </a>
       <span class="brand-divider" aria-hidden="true"></span>
-      <span class="brand-product">Free GS1 2D POS Test Lab</span>
+      <span class="brand-product"><span class="brand-tag">Free</span>GS1 2D POS Test Lab</span>
+      <nav class="header-nav" aria-label="Codepool">
+        <a class="nav-link" href="https://www.dynamsoft.com/codepool/demos/" data-demo-cta="demos">All Demos</a>
+        <a class="nav-link" href="https://www.dynamsoft.com/codepool/" data-demo-cta="blog">Blog</a>
+      </nav>
       <nav class="header-nav header-nav-secondary" aria-label="Dynamsoft">
-        <a class="nav-link" href="https://www.dynamsoft.com/barcode-reader/overview/">Barcode Reader</a>
-        <a class="btn btn-primary" href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform">30-Day Free Trial</a>
+        <a class="nav-link" href="https://www.dynamsoft.com/barcode-reader/overview/" data-demo-cta="barcode-reader">Barcode Reader</a>
+        <a class="btn btn-primary" href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform&amp;utm_source=codepool_demo&amp;utm_medium=demo_header&amp;utm_campaign=gs1_2d_pos_test_lab" data-demo-cta="trial" target="_blank" rel="noopener" data-demo-placement="header">30-Day Free Trial</a>
       </nav>
     </div>
   </header>
@@ -123,13 +156,152 @@ else cart.increment(uniqueGtins[0], 1)</code></pre>
     </section>
   </main>
 
-  <footer class="demo-footer">
+
+
+
+<!-- explainer:start -->
+<link rel="stylesheet" href="explainer.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Codepool",
+      "item": "https://www.dynamsoft.com/codepool/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Demos",
+      "item": "https://www.dynamsoft.com/codepool/demos/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Free Online GS1 2D Retail POS Test Lab",
+      "item": "https://www.dynamsoft.com/codepool/demos/gs1-2d-pos-test-lab/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does level 4 need two scans?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Each scan creates a new physical package presentation. Two packages of the same product are two units; Repeat Pass explicitly reuses one presentation and must not add another unit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens when the two carriers disagree?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Two valid but different GTINs are a conflict, not a race. The till flags the item for review instead of picking one."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does GS1 Ambition 2027 make EAN-13 invalid?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It is an industry POS-readiness goal for defined 2D carriers, not a claim that 1D barcodes stop working. Existing linear checkout stays part of the lab."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What does Real SDK decoding prove?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It shows whether Dynamsoft decoded the generated or uploaded image and returns the genuine text. It does not prove camera grouping, scanner hardware behaviour or GS1 certification."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is this a certification tool?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Products, prices and events are synthetic fixtures; the lab teaches the deduplication rule and is not an official GS1 conformance test."
+      }
+    }
+  ]
+}
+</script>
+<section class="demo-explainer" id="about-this-tool" aria-labelledby="about-this-tool-title">
+  <div class="demo-explainer-inner">
+    <h2 id="about-this-tool-title">What this POS test lab does</h2>
+    <p class="demo-explainer-answer">It is a small canvas checkout game for dual-marked retail packages: each pack carries an EAN-13 and a GS1 Digital Link QR, and the till must read both carriers, normalise them to one GTIN and commit the item once per physical presentation. Five guided levels cover 1D, 2D, dual marking, a second package and a GTIN conflict.</p>
+    <h2>How it works</h2>
+    <figure class="demo-explainer-diagram">
+<svg viewBox="0 0 760 136" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg" font-family="'Open Sans', Arial, sans-serif">
+  <title id="diagram-title">How it works</title>
+  <desc id="diagram-desc">1. Package presentation: EAN-13 + GS1 Digital Link QR; 2. Read carriers: Decode both symbols on the pack; 3. Normalise: GTIN-14, check digit, compare; 4. Commit once: Same presentation → one unit</desc>
+  <defs>
+    <marker id="diagram-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#9a9aa4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="12.0" y="14" width="167.5" height="106" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="95.8" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">01</text>
+  <text x="95.8" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Package</text>
+  <text x="95.8" y="70" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">presentation</text>
+  <text x="95.8" y="89" text-anchor="middle" font-size="11.5" fill="#606068">EAN-13 + GS1 Digital</text>
+  <text x="95.8" y="104" text-anchor="middle" font-size="11.5" fill="#606068">Link QR</text>
+  <line x1="183.5" y1="67.0" x2="197.5" y2="67.0" stroke="#9a9aa4" stroke-width="1.5" marker-end="url(#diagram-arrow)"/>
+  <rect x="201.5" y="14" width="167.5" height="106" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="285.2" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">02</text>
+  <text x="285.2" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Read carriers</text>
+  <text x="285.2" y="71" text-anchor="middle" font-size="11.5" fill="#606068">Decode both symbols on</text>
+  <text x="285.2" y="86" text-anchor="middle" font-size="11.5" fill="#606068">the pack</text>
+  <line x1="373.0" y1="67.0" x2="387.0" y2="67.0" stroke="#9a9aa4" stroke-width="1.5" marker-end="url(#diagram-arrow)"/>
+  <rect x="391.0" y="14" width="167.5" height="106" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="474.8" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">03</text>
+  <text x="474.8" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Normalise</text>
+  <text x="474.8" y="71" text-anchor="middle" font-size="11.5" fill="#606068">GTIN-14, check digit,</text>
+  <text x="474.8" y="86" text-anchor="middle" font-size="11.5" fill="#606068">compare</text>
+  <line x1="562.5" y1="67.0" x2="576.5" y2="67.0" stroke="#9a9aa4" stroke-width="1.5" marker-end="url(#diagram-arrow)"/>
+  <rect x="580.5" y="14" width="167.5" height="106" rx="8" fill="#ffffff" stroke="#d8d8de" stroke-width="1"/>
+  <text x="664.2" y="32" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.2" fill="#a85100">04</text>
+  <text x="664.2" y="52" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1f23">Commit once</text>
+  <text x="664.2" y="71" text-anchor="middle" font-size="11.5" fill="#606068">Same presentation → one</text>
+  <text x="664.2" y="86" text-anchor="middle" font-size="11.5" fill="#606068">unit</text>
+</svg>
+      <figcaption>The rule is deduplicate a presentation, not a GTIN: a second physical package is a new presentation.</figcaption>
+    </figure>
+    <h2>Troubleshooting</h2>
+    <dl class="demo-explainer-qa">
+      <dt>Why does level 4 need two scans?</dt>
+      <dd>Each scan creates a new physical package presentation. Two packages of the same product are two units; Repeat Pass explicitly reuses one presentation and must not add another unit.</dd>
+      <dt>What happens when the two carriers disagree?</dt>
+      <dd>Two valid but different GTINs are a conflict, not a race. The till flags the item for review instead of picking one.</dd>
+      <dt>Does GS1 Ambition 2027 make EAN-13 invalid?</dt>
+      <dd>No. It is an industry POS-readiness goal for defined 2D carriers, not a claim that 1D barcodes stop working. Existing linear checkout stays part of the lab.</dd>
+      <dt>What does Real SDK decoding prove?</dt>
+      <dd>It shows whether Dynamsoft decoded the generated or uploaded image and returns the genuine text. It does not prove camera grouping, scanner hardware behaviour or GS1 certification.</dd>
+      <dt>Is this a certification tool?</dt>
+      <dd>No. Products, prices and events are synthetic fixtures; the lab teaches the deduplication rule and is not an official GS1 conformance test.</dd>
+    </dl>
+  </div>
+</section>
+<!-- explainer:end -->
+
+<footer class="demo-footer">
     <div class="demo-footer-inner">
       <p class="disclaimer">Synthetic products and prices only. This is an interactive teaching tool, not an official GS1 conformance test or a production POS deduplication algorithm. Real camera grouping needs explicit trigger, spatial, timing and hardware-specific design.</p>
       <div class="footer-links">
-        <span>Continue with <a href="https://www.dynamsoft.com/codepool/demos/gs1-barcode-generator/">GS1 Generator</a> or <a href="https://www.dynamsoft.com/codepool/demos/gs1-barcode-scanner/">GS1 Scanner</a>.</span>
-        <a href="https://github.com/Dynamsoft/barcode-reader-javascript-samples" target="_blank" rel="noopener">Official SDK samples</a>
-        <a class="btn btn-primary footer-cta" href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform">Get a 30-day free trial</a>
+        <span>Continue with <a href="../gs1-barcode-generator/" data-demo-cta="generator">GS1 Generator</a> or <a href="../gs1-barcode-scanner/" data-demo-cta="scanner">GS1 Scanner</a>.</span>
+        <a href="https://www.dynamsoft.com/codepool/gs1-2d-barcode-pos-readiness-2027.html" data-demo-cta="tutorial">Read the 2027 POS readiness guide</a>
+        <a href="#implementation">Implementation notes</a>
+        <a href="https://github.com/Dynamsoft/barcode-reader-javascript-samples" target="_blank" rel="noopener" data-demo-cta="source">Official SDK samples</a>
+        <a class="btn btn-primary footer-cta" href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform&amp;utm_source=codepool_demo&amp;utm_medium=demo_footer&amp;utm_campaign=gs1_2d_pos_test_lab" data-demo-cta="trial" target="_blank" rel="noopener" data-demo-placement="footer">Get a 30-day free trial</a>
       </div>
     </div>
   </footer>
@@ -143,11 +315,11 @@ else cart.increment(uniqueGtins[0], 1)</code></pre>
         (event.filename ? ' · ' + event.filename.split('/').pop() + ':' + event.lineno : '');
     });
   </script>
-  <script src="fixtures.js"></script>
-  <script src="pos-engine.js"></script>
-  <script src="barcode-renderer.js"></script>
-  <script src="sdk-decoder.js"></script>
-  <script src="canvas-renderer.js"></script>
-  <script src="app.js"></script>
+  <script src="fixtures.js?v=20261102o"></script>
+  <script src="pos-engine.js?v=20261102o"></script>
+  <script src="barcode-renderer.js?v=20261102o"></script>
+  <script src="sdk-decoder.js?v=20261102o"></script>
+  <script src="canvas-renderer.js?v=20261102o"></script>
+  <script src="app.js?v=20261102o"></script>
 </body>
 </html>

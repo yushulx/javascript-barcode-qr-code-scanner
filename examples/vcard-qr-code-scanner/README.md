@@ -8,7 +8,7 @@ One page, two tabs: build a contact card and encode it as a vCard QR code, then 
 | --- | --- |
 | `index.html` | markup for both tabs |
 | `styles.css` | design system, layout, viewfinder |
-| `app.js` | generator (`vcard-creator` + `qrcode-generator`) and scanner (Dynamsoft Barcode Reader) |
+| `app.js` | generator (`vcard-creator` + SymbolGen) and scanner (Dynamsoft Barcode Reader) |
 | `vcf.js` | vCard parser, global `parse()` (Heymdall/vcard) |
 | `samples/` | `sample-card.png` (business card with the QR printed on it) and `sample-vcard-qr.png` (bare symbol) |
 

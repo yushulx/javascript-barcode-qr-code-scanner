@@ -368,8 +368,8 @@
     /* ------------------------------------------------------------------ *
      * Symbologies
      *
-     * `aiSyntax` is the crucial column: the GS1 encoders in BWIPP (bwip-js's
-     * engine) take the human-readable "(01)…(10)…" form and work out the FNC1
+     * `aiSyntax` is the crucial column: the GS1 encoders in SymbolGen take the
+     * human-readable "(01)…(10)…" form and work out the FNC1
      * placement themselves, while plain ITF-14 and EAN-13 take raw digits.
      * ------------------------------------------------------------------ */
 
@@ -668,7 +668,7 @@
     }
 
     /* The bracketed notation GS1 prints under a symbol — and, conveniently, the
-       form every GS1 encoder in BWIPP accepts as input. */
+       form every GS1 encoder in SymbolGen accepts as input. */
     function toHRI(rows) {
         return rows.map(function (item) { return '(' + item.ai + ')' + item.value; }).join('');
     }
@@ -832,7 +832,7 @@
      * Encoder arguments
      * ------------------------------------------------------------------ */
 
-    /* Turn the rows into the (bcid, text, options) triple bwip-js needs.
+    /* Turn the rows into the (symbology, text, options) triple SymbolGen needs.
      * Returns null when the payload cannot be encoded by that symbology. */
     function toEncoderInput(rows, symbologyId) {
         var symbology = SYM_BY_ID[symbologyId] || SYM_BY_ID.databarexpanded;
@@ -860,20 +860,20 @@
                     return { error: 'EAN-13 needs a 13-digit GTIN — this one has '
                         + gtin.length + ' digits.' };
                 }
-                return { bcid: 'ean13', text: gtin.slice(0, 12), options: {} };
+                return { symbology: 'ean13', text: gtin.slice(0, 12), options: {} };
             }
-            /* Hand BWIPP the GTIN as it stands. Trimming it to 13 digits would
-               make BWIPP compute a *second* check digit over data that already
+            /* Hand SymbolGen the GTIN as it stands. Trimming it to 13 digits would
+               make SymbolGen compute a *second* check digit over data that already
                contained one, and the symbol would then decode to a different
                number than the payload says it does. */
             if (!/^\d{13,14}$/.test(gtin)) {
                 return { error: 'ITF-14 needs a 13- or 14-digit GTIN — this one has '
                     + gtin.length + ' digits.' };
             }
-            return { bcid: 'itf14', text: gtin, options: {} };
+            return { symbology: 'itf14', text: gtin, options: {} };
         }
 
-        return { bcid: symbology.id, text: toHRI(rows), options: {} };
+        return { symbology: symbology.id, text: toHRI(rows), options: {} };
     }
 
     return {

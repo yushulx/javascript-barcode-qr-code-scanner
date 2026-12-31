@@ -3,7 +3,7 @@
 A physics-based 3D warehouse aisle in the browser that compares two barcode pipelines on the
 same camera pose: a lightweight on-device template scanning live frames, and a
 heavy server-style template decoding a 2560×1440 or 3840×2160 still capture.
-Built with Three.js, bwip-js and Dynamsoft Barcode Reader 11.6 WebAssembly.
+Built with Three.js, SymbolGen and Dynamsoft Barcode Reader 11.6 WebAssembly.
 
 **[Try the online demo](https://www.dynamsoft.com/codepool/demos/warehouse-drone-barcode-simulator/)**
 
@@ -15,7 +15,7 @@ Built with Three.js, bwip-js and Dynamsoft Barcode Reader 11.6 WebAssembly.
   pallets, stacked cartons, a 1% oversized shrink-wrap shell per pallet load,
   roof trusses and back walls. No 3D assets are downloaded: the scene is
   `BoxGeometry` and `PlaneGeometry`.
-- **72 real barcode labels** — generated with bwip-js on offscreen canvases and
+- **72 real barcode labels** — generated with SymbolGen on offscreen canvases and
   wrapped as `CanvasTexture`s: Code 128 rack location labels (123 modules),
   GS1-128 SSCC pallet labels (244 modules), carton QR Code, Data Matrix and
   Code 128. Labels are orthogonally mounted on the carton and beam faces and
@@ -61,7 +61,7 @@ Built with Three.js, bwip-js and Dynamsoft Barcode Reader 11.6 WebAssembly.
 | --- | --- |
 | `index.html` | Standalone page: app shell, footer |
 | `styles.css` | Layout and components |
-| `drone-scene.js` | Three.js scene, bwip-js label textures, flight, camera view, motion blur, ground truth |
+| `drone-scene.js` | Three.js scene, SymbolGen label textures, flight, camera view, motion blur, ground truth |
 | `sdk.js` | Dynamsoft Barcode Reader adapter: license resolution, template derivation, `capture()` |
 | `app.js` | Frame pump, HUD, scorecards, controls, drag-to-look, parameter export, read list |
 | `thumbnail.png` | Demo card image |
@@ -83,9 +83,9 @@ python -m http.server 8000
 ```
 
 Open `http://localhost:8000/` in a browser with WebGL 2 and WebAssembly. The
-page loads Three.js 0.188, bwip-js 4.11.4 and
-`dynamsoft-barcode-reader-bundle@11.6.6000` from jsDelivr, so it needs an
-internet connection.
+page loads Three.js 0.188 and `dynamsoft-barcode-reader-bundle@11.6.6000` from
+jsDelivr, so it needs an internet connection. The SymbolGen browser build lives
+in `vendor/symbolgen/` and is served from this folder.
 
 ## License key
 

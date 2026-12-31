@@ -7,7 +7,7 @@
  * The model (gs1-payload.js) is DOM-free and require()-able, so every scenario
  * — including the industry presets and their second symbols — can be built,
  * validated and fed to the encoder input without a browser. What cannot be
- * checked here is the bwip-js rendering and the decode round trip; those are
+ * checked here is the SymbolGen rendering and the decode round trip; those are
  * verified through the page itself (see README).
  */
 'use strict';
@@ -28,7 +28,7 @@ function check(name, condition, detail) {
 function encodeOk(rows, symbologyId, label) {
   var input = P.toEncoderInput(rows, symbologyId);
   check(label + ' → encoder input',
-    input && !input.error && typeof input.bcid === 'string' && input.text,
+    input && !input.error && typeof input.symbology === 'string' && input.text,
     input && input.error);
 }
 

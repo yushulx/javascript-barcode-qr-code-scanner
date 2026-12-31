@@ -2,8 +2,8 @@
 
 A plain JavaScript web demo that encodes text into **13 barcode symbologies** and
 lays the symbols out on a single canvas you can download as a PNG. It uses
-[bwip-js](https://github.com/metafloor/bwip-js) to render the symbols and runs
-entirely in the browser — no SDK, no license key, no upload.
+[SymbolGen](https://github.com/yushulx/symbolgen) (bundled locally in `vendor/symbolgen/`) to render the
+symbols and runs entirely in the browser — no SDK, no license key, no upload.
 
 A second mode turns it into a **stress-test dataset generator**: many symbols per image with a
 configurable set of capture degradations applied, exported as a ZIP of images plus
@@ -264,8 +264,8 @@ No camera and no license key are required.
 
 ## Implementation Notes
 
-- Each symbol is encoded with `bwipjs.toCanvas()` at a per-symbology module scale
-  tuned so all 13 land in a comparable pixel range (a MaxiCode is a fixed 30 × 33
+- Each symbol is encoded with `SymbolGen.toCanvas()` at a per-symbology module scale
+  tuned so every symbology lands in a comparable pixel range (a MaxiCode is a fixed 30 × 33
   module grid, an EAN-13 is a long thin strip).
 - A long payload makes a wide symbol: a 120-character Code 128 is over 1300 px wide
   even at the smallest module scale. Symbols wider than 900 px are re-rendered at the
@@ -285,7 +285,7 @@ No camera and no license key are required.
 - The ZIP writer is store-only with a CRC-32 per entry. PNG is already compressed, so
   the archive size does not suffer, and the scanner can read a stored entry without an
   inflate step.
-- **`stress.js` depends on nothing but bwip-js** — not even a companion script of this
+- **`stress.js` depends on nothing but the bundled SymbolGen engine** (base + Synth WASM) — not even a companion script of this
   project's own. An earlier revision required a shared `demos/shared/geometry.js` for the
   crop maths, and a deploy that copied the demo folder without its sibling directory left
   the whole mode dead with an empty preset list. The ~40 lines it needed live in the

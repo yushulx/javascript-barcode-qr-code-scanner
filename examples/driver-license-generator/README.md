@@ -2,7 +2,7 @@
 
 A plain JavaScript web demo that builds **synthetic AAMVA driver license barcodes**
 and renders them onto a card image you can download and scan. It uses
-[bwip-js](https://github.com/metafloor/bwip-js) to encode the **PDF417** symbol and
+[SymbolGen](https://github.com/yushulx/symbolgen) to encode the **PDF417** symbol and
 runs entirely in the browser — no licence, no SDK, no upload.
 
 The generated payloads follow the AAMVA DL/ID Card Design Standard (v8 2013, v9 2016,

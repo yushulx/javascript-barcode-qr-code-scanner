@@ -6,7 +6,7 @@
  * The "expected scanner output" table is produced by parsing our own payload
  * with Bcbp.decode(), so what the page promises is what the bytes say.
  *
- * Encoding is done by bwip-js (BWIPP). No Dynamsoft SDK is loaded here, which
+ * Encoding is done by SymbolGen. No Dynamsoft SDK is loaded here, which
  * is why the payload is verified by round trip rather than by decoding the
  * rendered image.
  */
@@ -24,10 +24,10 @@
   /* Per-format encoder settings. `scale` is the module size in pixels; the
      linear symbol also needs a row height. */
   var FORMATS = {
-    pdf417: { bcid: 'pdf417', label: 'PDF417', scale: 5, rowHeight: 5, linear: true, minVersion: 1 },
-    azteccode: { bcid: 'azteccode', label: 'Aztec Code', scale: 7, minVersion: 7 },
-    qrcode: { bcid: 'qrcode', label: 'QR Code', scale: 7, minVersion: 7 },
-    datamatrix: { bcid: 'datamatrix', label: 'Data Matrix', scale: 7, minVersion: 7 }
+    pdf417: { symbology: 'pdf417', label: 'PDF417', scale: 5, rowHeight: 5, linear: true, minVersion: 1 },
+    azteccode: { symbology: 'azteccode', label: 'Aztec Code', scale: 7, minVersion: 7 },
+    qrcode: { symbology: 'qrcode', label: 'QR Code', scale: 7, minVersion: 7 },
+    datamatrix: { symbology: 'datamatrix', label: 'Data Matrix', scale: 7, minVersion: 7 }
   };
 
   var VERSION_LABELS = {
@@ -88,9 +88,9 @@
       'checks', 'validate_box', 'decode_status'
     ].forEach(function (id) { els[id] = document.getElementById(id); });
 
-    if (!window.bwipjs) {
-      els.decode_status.textContent = 'The bwip-js encoder did not load. Check the network and reload the page.';
-      analytics.error('encoder_missing', 'bwip-js did not load');
+    if (!window.SymbolGen) {
+      els.decode_status.textContent = 'The SymbolGen encoder did not load. Check that vendor/symbolgen/ is served next to this page and reload.';
+      analytics.error('encoder_missing', 'SymbolGen did not load');
       return;
     }
     if (!window.Bcbp) {
@@ -425,22 +425,21 @@
   function renderSymbol(payload, formatId) {
     var format = FORMATS[formatId];
     var options = {
-      bcid: format.bcid,
+      symbology: format.symbology,
       text: payload,
-      scale: format.scale,
+      scale: format.linear ? format.scale : format.scale * 2,
       includetext: false,
       /* A quiet zone is part of the specification: a symbol that touches its
          own border is materially harder for a scanner to lock onto. */
-      paddingwidth: 4,
-      paddingheight: 4
+      paddingwidth: format.linear ? 4 : 2,
+      paddingheight: format.linear ? 4 : 2
     };
-    if (format.linear) options.height = format.rowHeight;
 
     var canvas = document.createElement('canvas');
     return new Promise(function (resolve, reject) {
       var pending;
       try {
-        pending = window.bwipjs.toCanvas(canvas, options);
+        pending = window.SymbolGen.toCanvas(canvas, options);
       } catch (error) {
         reject(error);
         return;

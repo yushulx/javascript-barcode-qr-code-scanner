@@ -27,8 +27,8 @@
   <link rel="stylesheet" href="styles.css">
   <!-- vCard parser (Heymdall/vcard) — global `parse()`. -->
   <script src="vcf.js"></script>
-  <!-- QR renderer: qrcode-generator (global `qrcode`). -->
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <!-- QR renderer: SymbolGen (global SymbolGen API). -->
+  <script src="./vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
   <!-- Dynamsoft Barcode Reader bundle: DBR (decoding) + DCE (camera) + CVR. -->
   <script
     src="https://cdn.jsdelivr.net/npm/dynamsoft-barcode-reader-bundle@11.6.6000/dist/dbr.bundle.js"></script>
@@ -243,8 +243,8 @@
       Built with <a href="https://www.dynamsoft.com/barcode-reader/overview/"
         data-demo-cta="barcode-reader">Dynamsoft Barcode Reader</a>, with the payload written by
       <a href="https://www.npmjs.com/package/vcard-creator" data-demo-cta="vcard-creator">vcard-creator</a> and the
-      symbol drawn by <a href="https://github.com/kazuhikoarase/qrcode-generator"
-        data-demo-cta="qrcode-generator">qrcode-generator</a>. The hosted demo runs on a Codepool license bound to dynamsoft.com; this copy falls back to the SDK's public trial key on any other host, so add your own license for production use.
+      symbol drawn by <a href="https://github.com/yushulx/symbolgen"
+        data-demo-cta="symbolgen">SymbolGen</a>. The hosted demo runs on a Codepool license bound to dynamsoft.com; this copy falls back to the SDK's public trial key on any other host, so add your own license for production use.
       <a class="demo-footer-cta"
         href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&amp;package=cross-platform&amp;utm_source=codepool_demo&amp;utm_medium=demo_footer&amp;utm_campaign=vcard_qr_code"
         data-demo-cta="trial">Get a 30-day free trial license</a>

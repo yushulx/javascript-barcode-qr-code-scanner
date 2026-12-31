@@ -1,28 +1,27 @@
-/* Real EAN-13 and QR rendering with bwip-js, plus a native-resolution SDK label. */
+/* Real EAN-13 and QR rendering with SymbolGen, plus a native-resolution SDK label. */
 (function () {
   'use strict';
 
-  function encode(bcid, text, scale, height) {
+  function encode(symbology, text, scale, height) {
     return new Promise(function (resolve, reject) {
-      if (!window.bwipjs) {
-        reject(new Error('The barcode encoder did not load. Check the network connection.'));
+      if (!window.SymbolGen) {
+        reject(new Error('SymbolGen did not load. Check the network connection.'));
         return;
       }
       var canvas = document.createElement('canvas');
+      var isMatrix = symbology === 'qrcode';
       var options = {
-        bcid: bcid,
+        symbology: symbology,
         text: text,
-        scale: scale,
+        scale: isMatrix ? scale * 2 : scale,
         includetext: false,
-        paddingwidth: bcid === 'ean13' ? 8 : 6,
-        paddingheight: 6
+        paddingwidth: symbology === 'ean13' ? 8 : (isMatrix ? 3 : 6),
+        paddingheight: symbology === 'ean13' ? 6 : (isMatrix ? 3 : 6)
       };
       if (height) options.height = height;
-      if (bcid === 'qrcode') options.ecclevel = 'M';
+      if (isMatrix) options.ecLevel = 'M';
       try {
-        var pending = window.bwipjs.toCanvas(canvas, options);
-        if (pending && typeof pending.then === 'function') pending.then(function () { resolve(canvas); }, reject);
-        else resolve(canvas);
+        resolve(window.SymbolGen.toCanvas(canvas, options));
       } catch (error) {
         reject(error);
       }

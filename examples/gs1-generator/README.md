@@ -5,8 +5,8 @@ string from application identifiers, calculates the check digits, renders a test
 label on an HTML5 canvas, and exports the PNG together with the table of values a
 conformant scanner should return.
 
-No SDK, no licence key, no build step — [bwip-js](https://github.com/metafloor/bwip-js)
-(the JavaScript port of BWIPP) does the encoding and everything else is local.
+No SDK, no licence key, no build step — [SymbolGen](https://github.com/yushulx/symbolgen)
+does the encoding (compiled to WebAssembly, bundled in `vendor/symbolgen/`) and everything else is local.
 
 ## Files
 
@@ -31,7 +31,7 @@ Three places where the order matters:
 
 - **Check digits are calculated, never typed.** A GTIN whose check digit is wrong
   is a fine test of the failure path and a useless test of everything else.
-- **The encoder is given the AI syntax.** BWIPP's GS1 symbologies accept the
+- **The encoder is given the AI syntax.** SymbolGen's GS1 symbologies accept the
   bracketed `(01)…(10)…` form and place the FNC1 bytes themselves, from the same
   length rules the parser uses. ITF-14 and EAN-13 do not: they take raw digits,
   and the GTIN goes in whole — trimming a GTIN-14 to 13 digits makes the encoder
@@ -52,7 +52,7 @@ corrected check digit, a valid sample value, the symbology that can carry the
 payload, or the missing partner AI. Nothing is applied silently.
 
 The pairing rules are checked locally rather than left to the encoder, because
-BWIPP's own message ("One of more requisite AIs for AI (21) are missing: 01 OR 03
+the encoder's own message ("One of more requisite AIs for AI (21) are missing: 01 OR 03
 OR 8006") arrives too late to be actionable:
 
 | AI | needs | why |
@@ -117,7 +117,7 @@ against the payload that was encoded. Expected result: 11/11.
 
 ## Limitations
 
-- **GS1 Composite is not offered** — bwip-js has no composite encoder.
+- **GS1 Composite is not assembled by this page** — SymbolGen's encoder API supports composite symbols, but the builder here composes GS1 element-string symbols only.
 - **DataBar Limited, ITF-14 and EAN-13 encode the GTIN and nothing else**, so
   extra elements are reported as an error rather than dropped.
 - **A generated image is not a test of authenticity.** The payload is plaintext,
