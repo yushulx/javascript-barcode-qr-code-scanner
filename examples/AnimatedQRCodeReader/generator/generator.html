@@ -2,7 +2,7 @@
 <html>
 
 <head>
-<script type="text/javascript" src="qrcode.js"></script>
+<script src="vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=0" />
 </head>
 <body>
@@ -35,9 +35,8 @@ var chunks = [];
 var totalScreens = 0;
 var currentIndex = 0;
 var stopLoop = false;
-// QR version (typeNumber) is fixed per transfer so every screen keeps the same size.
+// QR version is fixed per transfer so every screen keeps the same size.
 var fixedTypeNumber = 0;
-qrcode.stringToBytes = function(data) { return data; };
 
 // 1st byte of the payload flags the encoding: ASCII 'R' = raw, ASCII 'Z' = deflate (gzip).
 // ASCII flags are used so the decoded text and bytes stay index-aligned.
@@ -62,17 +61,24 @@ function onGridChange() {
 }
 
 // Renders a batch of chunks as one screen: a grid of QR codes. Each QR carries the
-// unchanged "i/N|data" payload, so the reader treats every QR as an independent frame.
+// unchanged "i/N|data" payload as raw bytes, so the reader treats every QR as an
+// independent frame. SymbolGen encodes the byte arrays verbatim in QR byte mode.
+function encodeChunkQR(chunk, version) {
+    var request = { symbology: 'qrcode', ecLevel: 'L', bytes: chunk };
+    if (version) {
+        request.version = version; // fixed version per transfer keeps every screen the same size
+    }
+    return SymbolGen.matrix(request);
+}
+
 function renderScreen(chunkList) {
     var gridSize = getGridSize();
     var qrs = [];
     var maxModuleCount = 0;
     for (var i = 0; i < chunkList.length; i++) {
-        var qr = qrcode(fixedTypeNumber, 'L'); // fixed version per transfer, error correction L
-        qr.addData(chunkList[i]);
-        qr.make();
+        var qr = encodeChunkQR(chunkList[i], fixedTypeNumber);
         qrs.push(qr);
-        maxModuleCount = Math.max(maxModuleCount, qr.getModuleCount());
+        maxModuleCount = Math.max(maxModuleCount, qr.width);
     }
     var cell = 8;
     var margin = 4; // quiet zone modules
@@ -97,11 +103,11 @@ function renderScreen(chunkList) {
         var row = Math.floor(idx / gridSize);
         var px = col * qrSize;
         var py = row * qrSize;
-        var count = qrs[idx].getModuleCount();
+        var count = qrs[idx].width;
         var off = (qrSize - count * cell) / 2;
         for (var r = 0; r < count; r++) {
             for (var c = 0; c < count; c++) {
-                if (qrs[idx].isDark(r, c)) {
+                if (qrs[idx].modules[r * count + c]) {
                     ctx.fillRect(px + off + c * cell, py + off + r * cell, cell, cell);
                 }
             }
@@ -178,10 +184,7 @@ function rebuildScreens() {
     // otherwise screens with smaller payloads render smaller QR codes.
     var maxModules = 0;
     for (var i = 0; i < chunks.length; i++) {
-        var qr = qrcode(0, 'L');
-        qr.addData(chunks[i]);
-        qr.make();
-        maxModules = Math.max(maxModules, qr.getModuleCount());
+        maxModules = Math.max(maxModules, encodeChunkQR(chunks[i], 0).width);
     }
     fixedTypeNumber = maxModules > 0 ? (maxModules - 17) / 4 : 0;
 }

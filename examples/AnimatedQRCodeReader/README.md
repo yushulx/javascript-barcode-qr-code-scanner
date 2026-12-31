@@ -6,7 +6,7 @@ Animated QR code reader. The repo contains the generator as well.
 
 Using the generator and reader, it is possible to transfer data between two devices without an Internet connection.
 
-The generator and reader are implemented in JavaScript using the [QR code generator](https://github.com/kazuhikoarase/qrcode-generator/) and the Dynamsoft Barcode Reader [bundle](https://www.dynamsoft.com/barcode-reader/overview/).
+The generator and reader are implemented in JavaScript using the [SymbolGen](https://github.com/yushulx/symbolgen) barcode engine (Rust/WebAssembly, bundled locally in `generator/vendor/symbolgen/`) and the Dynamsoft Barcode Reader [bundle](https://www.dynamsoft.com/barcode-reader/overview/).
 
 An Android project using the [Dynamsoft Barcode Reader bundle](https://www.dynamsoft.com/barcode-reader/overview/) is included as well.
 
@@ -29,9 +29,9 @@ The first frame carries the filename and MIME type. The scanner stops automatica
 
 ## Online demo
 
-[Generator](https://tony-xlh.github.io/AnimatedQRCodeReader/generator/generator.html)
+[Generator](https://yushulx.me/javascript-barcode-qr-code-scanner/examples/AnimatedQRCodeReader/generator/generator.html)
 
-[Scanner](https://tony-xlh.github.io/AnimatedQRCodeReader/reader/scanner.html)
+[Scanner](https://yushulx.me/javascript-barcode-qr-code-scanner/examples/AnimatedQRCodeReader/reader/scanner.html)
 
 ## Web scanner
 
