@@ -15,7 +15,7 @@
  *   </script>
  *
  * The wrapper loads `symbolgen_synth_glue.js` and `symbolgen_synth_bg.wasm`
- * from the same directory as this file (query strings such as `?v=0.4.0` are
+ * from the same directory as this file (query strings such as `?v=0.4.1` are
  * forwarded). The heavy WASM module is only requested on first use, so pages
  * that never open a dataset tab pay no download cost.
  */

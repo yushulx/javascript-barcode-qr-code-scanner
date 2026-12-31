@@ -11,7 +11,7 @@
  *   </script>
  *
  * The script loads `symbolgen_glue.js` and `symbolgen_bg.wasm` synchronously from the same
- * directory as this file. Query string parameters such as `?v=0.4.0` are forwarded to both
+ * directory as this file. Query string parameters such as `?v=0.4.1` are forwarded to both
  * requests.
  */
 (function () {
