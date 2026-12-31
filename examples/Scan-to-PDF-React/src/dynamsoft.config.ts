@@ -2,6 +2,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { CaptureVisionRouter, CoreModule, DSImageData, DetectedQuadResultItem, EnumCapturedResultItemType, LicenseManager } from "dynamsoft-capture-vision-bundle";
 import { DDV, DetectResult, DocumentDetectConfig, VImageData } from "dynamsoft-document-viewer";
+import { CameraPlugin } from "dynamsoft-document-viewer/camera";
+import { AnnotationPlugin } from "dynamsoft-document-viewer/annotation";
 
 let initiazlied = false;
 
@@ -19,6 +21,9 @@ export async function init(){
     });
     DDV.Core.license = "DLS2eyJoYW5kc2hha2VDb2RlIjoiMjAwMDAxLTE2NDk4Mjk3OTI2MzUiLCJvcmdhbml6YXRpb25JRCI6IjIwMDAwMSIsInNlc3Npb25QYXNzd29yZCI6IndTcGR6Vm05WDJrcEQ5YUoifQ==";
     DDV.Core.engineResourcePath = "assets/ddv-resources/engine";// Lead to a folder containing the distributed WASM files
+    // DDV 5 ships camera and annotation support as plugins; install them before Core.init().
+    DDV.use(CameraPlugin);
+    DDV.use(AnnotationPlugin);
     await DDV.Core.loadWasm();
     await DDV.Core.init();
     DDV.setProcessingHandler("imageFilter", new DDV.ImageFilter());

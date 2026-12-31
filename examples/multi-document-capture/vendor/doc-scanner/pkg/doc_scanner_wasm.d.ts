@@ -2,6 +2,37 @@
 /* eslint-disable */
 
 /**
+ * Read-only view of the embedded BN-folded neural network weights, used by
+ * the browser WebGPU backend to upload layer parameters once into GPU buffers
+ * without shipping plaintext `.onnx` model files.
+ */
+export class BuiltinGraph {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Bias vector (`cout` floats) for layer `index`.
+     */
+    layerBias(index: number): Float32Array;
+    /**
+     * Layer metadata `[cin, cout, k, stride, groups, relu6]` for layer `index`.
+     */
+    layerMeta(index: number): Uint32Array;
+    /**
+     * Convolution weights for layer `index` in `(kh, kw, cin_per_group, cout)` order.
+     */
+    layerWeights(index: number): Float32Array;
+    /**
+     * Output grid side length (`96`).
+     */
+    readonly gridSize: number;
+    /**
+     * Number of layers in the graph (`39`).
+     */
+    readonly layerCount: number;
+}
+
+/**
  * Detection result for one frame.
  */
 export class DetectResult {
@@ -117,6 +148,11 @@ export class WasmScanner {
      */
     scanRgba(rgba: Uint8Array | number[], width: number, height: number, mode: number): Uint8Array;
     /**
+     * Enable or disable the classical geometry fallback when the neural model
+     * returns no document. Disabling this keeps live previews jitter-free.
+     */
+    setClassicalFallback(enabled: boolean): void;
+    /**
      * Create a scanner tuned for a specific workload.
      *
      * `analysisSize` trades accuracy for speed: 480 is a good choice for a
@@ -169,6 +205,12 @@ export function engineVersion(): string;
 export function licenseStatus(): string;
 
 /**
+ * Unpack the embedded model weights for WebGPU execution when the active
+ * license permits neural detection. Returns `undefined` when locked or unpermitted.
+ */
+export function loadBuiltinGraph(): BuiltinGraph | undefined;
+
+/**
  * Model input for one frame: planar `f32` RGB, 384x384, normalised to `[-1, 1]`.
  *
  * The browser cannot use `ort` (the crate has no wasm backend), so the graph runs
@@ -200,9 +242,15 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_builtingraph_free: (a: number, b: number) => void;
     readonly __wbg_detectresult_free: (a: number, b: number) => void;
     readonly __wbg_pageimage_free: (a: number, b: number) => void;
     readonly __wbg_wasmscanner_free: (a: number, b: number) => void;
+    readonly builtingraph_gridSize: (a: number) => number;
+    readonly builtingraph_layerBias: (a: number, b: number, c: number) => void;
+    readonly builtingraph_layerCount: (a: number) => number;
+    readonly builtingraph_layerMeta: (a: number, b: number, c: number) => void;
+    readonly builtingraph_layerWeights: (a: number, b: number, c: number) => void;
     readonly clearLicense: () => void;
     readonly decodeAndRefineModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
     readonly decodeModelOutputs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
@@ -213,6 +261,7 @@ export interface InitOutput {
     readonly detectresult_stabilityProgress: (a: number) => number;
     readonly engineVersion: (a: number) => void;
     readonly licenseStatus: (a: number) => void;
+    readonly loadBuiltinGraph: () => number;
     readonly modelInput: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly pageimage_data: (a: number, b: number) => void;
     readonly pageimage_height: (a: number) => number;
@@ -230,6 +279,7 @@ export interface InitOutput {
     readonly wasmscanner_reset: (a: number) => void;
     readonly wasmscanner_scanRgba: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly wasmscanner_scanRgbaPage: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
+    readonly wasmscanner_setClassicalFallback: (a: number, b: number) => void;
     readonly wasmscanner_withOptions: (a: number, b: number, c: number) => number;
     readonly __wbindgen_export: (a: number, b: number, c: number) => void;
     readonly __wbindgen_export2: (a: number, b: number) => number;

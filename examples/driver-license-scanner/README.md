@@ -11,9 +11,9 @@ A modern, responsive web application that scans and extracts information from dr
   - **Seamless Switching**: Toggle between modes without reloading the page
 - **Structured Data Extraction**: Parses the raw barcode payload into named fields
 - **Multi-Standard Support**:
-  - AAMVA DL/ID (US / Canada standard)
-  - AAMVA DL/ID with Magnetic Stripe
-  - South Africa Driver License
+  - AAMVA DL/ID (US, Canada & 2 Mexican states, including magnetic-stripe payloads via the `AAMVA_DL_ID` spec in bundle 11.6)
+  - South Africa Driver License (`SOUTH_AFRICA_DL`, real card only — RSA-encrypted payload)
+  - *(Other countries' driver licenses are not parsed yet.)*
 - **Responsive Design**: Adapts to desktop, tablet, and mobile browsers — including safe-area
   insets on iOS, dynamic viewport height (`100dvh`) so mobile browser chrome does not clip the
   camera, and a bottom-sheet layout for scan results on phones
@@ -33,7 +33,7 @@ driver_license/
 ## Prerequisites
 
 - A modern web browser (Chrome, Edge, Firefox, or Safari)
-- A [Dynamsoft License Key](https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&package=cross-platform)
+- A [Dynamsoft 30-day free trial license](https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&package=cross-platform&utm_source=github_sample&utm_medium=readme&utm_campaign=driver_license_scanner) (recommended for development and full evaluation)
 - Camera access requires a **secure context** (HTTPS or `http://localhost`)
 
 ## Quick Start
@@ -49,8 +49,7 @@ driver_license/
    ```
 
 2. Open `http://localhost:8000/` in a browser.
-3. Paste your license key and click **Initialize Scanner** — or click **Use Trial License** to
-   start with the SDK's public 24-hour trial key.
+3. Paste your 30-day license key and click **Initialize Scanner** (recommended). For a quick smoke test only, you can click **Quick Test (24h Public Key)** to use the SDK's public 24-hour key.
 4. Allow camera permission, then point the camera at the PDF417 barcode on a driver license.
    Switch the toggle to **Upload** to scan a still image instead (try `1.jpg` / `2.jpg`).
 5. The parsed fields are shown in an overlay. Close it to resume scanning.
@@ -75,8 +74,10 @@ Initialization order matters — the license must be activated **before** any co
 ```js
 await Dynamsoft.License.LicenseManager.initLicense(licenseKey, true);
 await Dynamsoft.Core.CoreModule.loadWasm(["DBR", "DCP"]);
+// Since bundle 11.6, AAMVA_DL_ID already covers magnetic-stripe payloads
+// (returned as CodeType AAMVA_DL_ID_WITH_MAG_STRIPE). Do NOT call
+// loadSpec("AAMVA_DL_ID_WITH_MAG_STRIPE") separately — it fails with [-10005].
 await Dynamsoft.DCP.CodeParserModule.loadSpec("AAMVA_DL_ID");
-await Dynamsoft.DCP.CodeParserModule.loadSpec("AAMVA_DL_ID_WITH_MAG_STRIPE");
 await Dynamsoft.DCP.CodeParserModule.loadSpec("SOUTH_AFRICA_DL");
 ```
 
@@ -90,11 +91,10 @@ await cvRouter.updateSettings("ReadDenseBarcodes", settings);
 
 ## Supported Driver License Types
 
-| Type | Spec | Notes |
+| Type | Spec to load | Notes |
 |---|---|---|
-| AAMVA DL/ID | `AAMVA_DL_ID` | US / Canada driver licenses and ID cards |
-| AAMVA DL/ID + Magnetic Stripe | `AAMVA_DL_ID_WITH_MAG_STRIPE` | Adds data read from the magnetic stripe |
-| South Africa Driver License | `SOUTH_AFRICA_DL` | Region-specific field layout |
+| AAMVA DL/ID (incl. Magnetic Stripe) | `AAMVA_DL_ID` | US, Canada & 2 Mexican states (`CU`, `HL`). In bundle 11.6+, magnetic-stripe payloads are bundled here (returned as `CodeType: "AAMVA_DL_ID_WITH_MAG_STRIPE"`). Do **not** call `loadSpec("AAMVA_DL_ID_WITH_MAG_STRIPE")` (`[-10005]`). |
+| South Africa Driver License | `SOUTH_AFRICA_DL` | RSA-encrypted 720-byte PDF417 — requires a genuine card (cannot be synthesized). |
 
 ## Local Development
 

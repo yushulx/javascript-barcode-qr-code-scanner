@@ -28,15 +28,16 @@
             Initialize Scanner
           </button>
           <button id="use-trial" class="license-btn secondary">
-            Use Trial License
+            Quick Test (24h Public Key)
           </button>
         </div>
 
         <div class="license-info">
-          <p><strong>Need a license?</strong></p>
-          <p>Get a free trial license at: <a
-              href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&package=cross-platform"
-              target="_blank" rel="noopener">Dynamsoft Trial License</a></p>
+          <p><strong>Need a 30-day license key?</strong></p>
+          <p>Request a free 30-day trial license for full evaluation (Web, Android, iOS &amp; Desktop): <a
+              href="https://www.dynamsoft.com/customer/license/trialLicense/?product=dcv&package=cross-platform&utm_source=github_sample&utm_medium=license_setup&utm_campaign=driver_license_scanner"
+              target="_blank" rel="noopener">Get 30-Day Trial License</a></p>
+          <p>Paste your 30-day key above, or use the 24-hour public key button just for a quick smoke test. Supported parsing: AAMVA (US, Canada &amp; 2 Mexican states) and South Africa (real card only).</p>
         </div>
       </div>
     </div>
@@ -178,7 +179,14 @@
           // Hide license setup and show scanner
           document.getElementById('license-setup').style.display = 'none';
           document.getElementById('scanner-app').classList.remove('hidden');
-          await this.startCameraMode();
+          try {
+            await this.startCameraMode();
+          } catch (cameraError) {
+            console.warn('Camera unavailable, falling back to Upload mode:', cameraError);
+            this.currentMode = 'upload';
+            this.updateModeUI();
+            await this.startUploadMode();
+          }
         } catch (error) {
           console.error('License initialization failed:', error);
           alert('Failed to initialize with the provided license key. Please check the key and try again.');
@@ -264,7 +272,7 @@
       // Parse driver license information
       async parseDriverLicense(bytesToParse) {
         try {
-          const parsedResult = await this.components.parser.parse(bytesToParse);
+          const parsedResult = await this.components.parser.parse(Uint8Array.from(bytesToParse));
           if (parsedResult.exception) return false;
 
           const dlInfo = JSON.parse(parsedResult.jsonString);
